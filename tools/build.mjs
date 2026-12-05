@@ -115,12 +115,16 @@ able.forEach((a, i) => able.slice(i + 1).forEach((b) => {
 // honours) is the lower of the two ways round.
 const withTeam = (a) => able.filter((b) => b !== a && pair.has(key(a, b))).map((b) => ({ team: b, ...pair.get(key(a, b)), fit: r2(roomFor(robots.get(a), robots.get(b))) }));
 
+// Only robots in the top half on scouted points are recommended as a fit: a map that stays out of the way is no use
+// on a robot that scores little. Elbows out still looks at everyone.
+const scored = base.map((t) => t.pts).filter((v) => v != null).sort((a, b) => b - a);
+const WORTH = scored[Math.ceil(scored.length / 2) - 1];
 base.forEach((t) => {
   if (!t.can) return;
   const ps = withTeam(t.n);
   // Best fit: the partner that leaves the least overlap once it makes room, then the least overlap as played, then
   // the stronger partner. Elbows out is the other end.
-  const sync = [...ps].sort((p, q) => p.fit - q.fit || p.same - q.same || by.get(q.team).pts - by.get(p.team).pts);
+  const sync = ps.filter((p) => by.get(p.team).pts >= WORTH).sort((p, q) => p.fit - q.fit || p.same - q.same || by.get(q.team).pts - by.get(p.team).pts);
   const clash = [...ps].sort((p, q) => q.fit - p.fit || q.same - p.same || q.lost - p.lost);
   t.sync = sync.slice(0, 3); t.clash = clash.slice(0, 3);
   t.dream = [...ps].sort((p, q) => q.meshed - p.meshed).slice(0, 3);
@@ -172,7 +176,7 @@ const strong = new Set(top((t) => t.pts, "high", Math.round(base.length / 3)));
 const highGame = [...playedGames].flatMap((g) => [{ label: g.label, teams: g.red, score: g.redScore }, { label: g.label, teams: g.blue, score: g.blueScore }]).sort((a, b) => b.score - a.score)[0];
 const event = {
   name: "Australia Championship", code: "AUCMP", season: "BIOBUZZ", day: "Saturday 5 December 2026", teams: base.length,
-  played: playedGames.length, total: games.length, reports: tab.reduce((s, t) => s + t.reports.length, 0), built: fs.statSync(src).mtime.toISOString(),
+  worth: WORTH, played: playedGames.length, total: games.length, reports: tab.reduce((s, t) => s + t.reports.length, 0), built: fs.statSync(src).mtime.toISOString(),
   awards: {
     pts: top((t) => t.pts, "high")[0], cycle: top((t) => t.cycle, "low")[0], acc: top((t) => t.acc, "high")[0], auto: top((t) => t.auto, "high")[0],
     meshed: [...all].sort((p, q) => q.meshed - p.meshed)[0],
@@ -193,3 +197,5 @@ const fits = [...pair.values()].map((p) => p.fit).sort((a, b) => a - b);
 console.log("fit quantiles", [0, .1, .25, .5, .75, .9, 1].map((q) => fits[Math.floor(q * (fits.length - 1))]).join(" "), "zeros", fits.filter((v) => v === 0).length);
 for (const k of ["sync", "clash"]) { const hit = base.filter((t) => t[k]?.some((p) => p.team === 29550)); console.log(k, "lists with 29550:", hit.length, "| first:", hit.filter((t) => t[k][0].team === 29550).length, hit.map((t) => t.n + "#" + (1 + t[k].findIndex((p) => p.team === 29550))).join(" ")); }
 console.log("29550 sync", JSON.stringify(by.get(29550).sync), "clash", JSON.stringify(by.get(29550).clash));
+console.log("recommended from", WORTH, "points a match up:", base.filter((t) => t.pts >= WORTH).length, "teams");
+{ const first = new Map(); base.filter((t) => t.sync).forEach((t) => first.set(t.sync[0].team, (first.get(t.sync[0].team) ?? 0) + 1)); console.log("best fit for:", [...first].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, c]) => n + " " + by.get(n).name + ": " + c).join(" | ")); }

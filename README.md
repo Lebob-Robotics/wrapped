@@ -37,3 +37,4 @@ Push to `main`. `.github/workflows/pages.yml` uploads `site/`. In the repository
 - Opening a team plays its story once a browser session; Replay story on the page plays it again.
 - Heatmaps are drawn in the browser with SVG filters (`field` in `site/wrapped.js`): a soft spot per tile used, blurred
   and cut off at four levels, so neighbouring tiles run into one smooth shape. A partner is a white outline on top.
+- Best alliance fit only recommends robots in the top half on scouted points (`WORTH` in `tools/build.mjs`).

@@ -82,7 +82,7 @@
       <figure>${field(t, "picks", o, `Collecting, ${t.name} and ${o.name}`, true)}<figcaption>Collecting</figcaption></figure>
     </div>
     <ul class="key"><li class="shot">${esc(t.name)} scores</li><li class="pick">${esc(t.name)} collects</li><li class="both">${esc(o.name)}</li></ul>`;
-  const syncWords = (t, a) => `As you both played on day 1, you and ${a.team} share ${pc(a.same)} of your tiles. They work enough other tiles to cut that to ${pc(a.fit)} without learning anything new, the lowest of any partner we could run for you.`;
+  const syncWords = (t, a) => `As you both played on day 1, you and ${a.team} share ${pc(a.same)} of your tiles. They work enough other tiles to cut that to ${pc(a.fit)} without learning anything new, the lowest of any robot in the top half on points.`;
   const clashWords = (b) => `${pc(b.same)} of your tiles are also theirs as played, and ${pc(b.fit)} still are after they make all the room they can, the most of any partner. That is two robots with the same good idea. If you draw each other, sort out who takes which side in the queue.`;
 
   function pairCard(label, head, t, p, words, rest, restLabel) {
@@ -167,7 +167,7 @@
     out.push(card("How to read this", `
       <p class="note">Everything here comes from Lebob's match scouting on Friday's practice and Saturday's qualifications: ${E.reports} reports across ${E.teams} teams, two to four matches a robot. That is a small sample, and a scout's tap is not a referee's count.</p>
       <p class="note">Same tiles compares where two robots score from and where they pick up in TELEOP: each field map is turned into shares that add to 100%, and the shares the two have in common are added up. On a pair's maps the filled shape is you and the white outline is your partner. Lost to waiting comes from a simulation that plays 200 TELEOPs for the alliance with their scouted cycle times. It is a model. It has not been checked against results, robots only block each other on a tile, and AUTO is left out.</p>
-      <p class="note">After making room asks what a partner could do about the overlap. You play as you did. The partner may lean up to twice as hard on any tile it already used on day 1, never on a new one, and moves its scoring and collecting to the tiles you use least. A robot that works many tiles can make room for more teams, so it is recommended more often. Best alliance fit is the partner that leaves the least overlap this way, and Elbows out the one that leaves the most. Doubling is our assumption.</p>`));
+      <p class="note">After making room asks what a partner could do about the overlap. You play as you did. The partner may lean up to twice as hard on any tile it already used on day 1, never on a new one, and moves its scoring and collecting to the tiles you use least. A robot that works many tiles can make room for more teams, so it is recommended more often. Best alliance fit is the partner that leaves the least overlap this way, picked only from robots in the top half on scouted points (${one(E.worth)} a match or more). Elbows out is the one that leaves the most, from every robot. Doubling is our assumption.</p>`));
 
     out.push(`<nav class="nav" aria-label="Teams"><a class="btn" href="#${prev.n}">← ${prev.n}</a><a class="btn" href="#">All teams</a><button class="btn go" id="share" type="button">Copy link</button><a class="btn" href="#${next.n}">${next.n} →</a></nav>`);
     return out.join("");

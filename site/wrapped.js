@@ -20,32 +20,54 @@
     return [...m.values()].sort((a, b) => b[1] - a[1]);
   }
 
-  // The field as the strategy app draws it: six tiles a side, the team's own alliance on the left, its own HIVE,
-  // LOADING ZONE and GARDEN outlined yellow. Yellow tiles are where it scored from in TELEOP, red dots where it picked
-  // up. `other` is a partner: tiles both robots use for the same job get a white outline. `small` drops the labels.
-  function field(t, other, label, small) {
-    const cell = 40, at = (sq) => ({ x: (sq.charCodeAt(0) - 65) * cell, y: (Number(sq.slice(1)) - 1) * cell });
-    const top = (w) => Math.max(0.0001, ...w.map((s) => s[1]));
-    const sMax = top(t.shots), pMax = top(t.picks);
-    let g = "", k = 0;
+  // The filters the heatmaps share, added to the page once. Each blurs a layer of soft spots and then cuts it off at
+  // a level, so neighbouring spots run together into one smooth shape: four levels make the four bands of a
+  // heatmap, and the ring filter keeps only the edge of a shape (a partner's map, drawn over the team's own).
+  (function () {
+    const box = 'x="0" y="0" width="240" height="240" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"';
+    const level = (id, cutAt) => `<filter id="${id}" ${box}><feGaussianBlur stdDeviation="7"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 ${-20 * cutAt}"/></filter>`;
+    const svg = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+      ${level("heat-1", 0.06)}${level("heat-2", 0.18)}${level("heat-3", 0.34)}${level("heat-4", 0.54)}
+      <filter id="heat-ring" ${box}><feGaussianBlur stdDeviation="10"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -3.6" result="shape"/>
+        <feMorphology in="shape" operator="erode" radius="1.6" result="inner"/><feComposite in="shape" in2="inner" operator="out" result="ring"/>
+        <feColorMatrix in="shape" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.14 0" result="wash"/><feMerge><feMergeNode in="wash"/><feMergeNode in="ring"/></feMerge></filter>
+    </defs></svg>`;
+    document.body.insertAdjacentHTML("beforeend", svg);
+  })();
+
+  // One field, one job ("shots": where a robot scored from in TELEOP, yellow; "picks": where it picked up, red), as a
+  // heatmap: a soft spot on every tile the robot used, bigger and stronger the more it used it, run together into
+  // smooth bands. The field is as the strategy app draws it: six tiles a side, the team's own alliance on the left,
+  // its own HIVE, LOADING ZONE and GARDEN outlined yellow. `other` is a partner, drawn over the top as a white outline
+  // of where it does the same job. `small` drops the small labels.
+  function field(t, job, other, label, small) {
+    const cell = 40, mid = (sq) => ({ x: (sq.charCodeAt(0) - 65) * cell + 20, y: (Number(sq.slice(1)) - 1) * cell + 20 });
+    let k = 0;
+    const spots = (list, grow = 0) => { const max = Math.max(0.0001, ...list.map((s) => s[1]));
+      return list.map(([sq, sh]) => { const p = mid(sq), w = sh / max; return `<circle class="blob" style="--k:${k++}" cx="${p.x}" cy="${p.y}" r="${(11 + grow + 8 * Math.sqrt(w)).toFixed(1)}" opacity="${(0.28 + 0.72 * w).toFixed(2)}"/>`; }).join(""); };
+    const mine = spots(t[job]);
+    let g = "";
     for (let i = 1; i < 6; i++) g += `<path class="line" d="M${i * cell} 0V240M0 ${i * cell}H240"/>`;
-    g += t.shots.map(([sq, sh, per]) => { const p = at(sq); return `<rect class="shot" style="--k:${k++}" x="${p.x + 1}" y="${p.y + 1}" width="38" height="38" rx="3" opacity="${(0.18 + 0.82 * sh / sMax).toFixed(2)}"><title>Tile at ${Z[sq]}: ${per} scored a match (${pc(sh)} of its TELEOP scoring)</title></rect>`; }).join("");
+    g += `<g class="heat ${job}"><g filter="url(#heat-1)" opacity=".22">${mine}</g><g filter="url(#heat-2)" opacity=".34">${mine}</g><g filter="url(#heat-3)" opacity=".55">${mine}</g><g filter="url(#heat-4)">${mine}</g></g>`;
     g += '<rect class="place own" x="1.5" y="42" width="22.5" height="38" rx="3"/><rect class="place" x="216" y="162" width="22.5" height="38" rx="3"/>'
       + '<rect class="place own" x="84" y="80" width="33" height="82" rx="6"/><rect class="place" x="123" y="80" width="33" height="82" rx="6"/>'
       + '<rect class="place own fill" x="3" y="233" width="44" height="5.5" rx="2"/><rect class="place fill" x="193" y="1.5" width="44" height="5.5" rx="2"/>'
       + '<circle class="flower" cx="81" cy="6" r="3.5"/><circle class="flower" cx="233" cy="80" r="3.5"/><circle class="flower" cx="7" cy="159" r="3.5"/><circle class="flower" cx="158" cy="234" r="3.5"/>';
-    g += t.picks.map(([sq, sh, per]) => { const p = at(sq); return `<circle class="pick" style="--k:${k++}" cx="${p.x + 20}" cy="${p.y + 20}" r="${(3 + 9 * Math.sqrt(sh / pMax)).toFixed(1)}"><title>Tile at ${Z[sq]}: ${per} picked up a match (${pc(sh)} of its pick-ups)</title></circle>`; }).join("");
-    if (!small) g += '<text class="tag" x="100.5" y="121">HIVE</text><text class="tag" x="139.5" y="121">HIVE</text>'
-      + '<text class="tag sm" x="13" y="58">LOAD</text><text class="tag sm" x="13" y="65">ZONE</text><text class="tag sm" x="227" y="178">LOAD</text><text class="tag sm" x="227" y="185">ZONE</text>'
+    if (other) g += `<g class="heat other" filter="url(#heat-ring)">${spots(other[job], 6)}</g>`;
+    g += '<text class="tag" x="100.5" y="121">HIVE</text><text class="tag" x="139.5" y="121">HIVE</text>';
+    if (!small) g += '<text class="tag sm" x="13" y="58">LOAD</text><text class="tag sm" x="13" y="65">ZONE</text><text class="tag sm" x="227" y="178">LOAD</text><text class="tag sm" x="227" y="185">ZONE</text>'
       + '<text class="tag sm" x="25" y="227">GARDEN</text><text class="tag sm" x="215" y="13">GARDEN</text>'
       + '<text class="tag sm" x="81" y="15">FLOWER</text><text class="tag sm" x="216" y="80">FLOWER</text><text class="tag sm" x="24" y="159">FLOWER</text><text class="tag sm" x="158" y="225">FLOWER</text>';
-    if (other) {
-      const shared = (a, b) => { const o = new Map(b.map((s) => [s[0], s[1]])); return a.filter((s) => Math.min(s[1], o.get(s[0]) || 0) >= 0.04).map((s) => s[0]); };
-      const both = new Set([...shared(t.shots, other.shots), ...shared(t.picks, other.picks)]);
-      g += [...both].map((sq) => { const p = at(sq); return `<rect class="both" style="--k:${k++}" x="${p.x + 2}" y="${p.y + 2}" width="36" height="36" rx="3"/>`; }).join("");
-    }
+    // A clear tile over each one used, so pointing at it still gives its figures.
+    const what = job === "shots" ? ["scored", "of its TELEOP scoring"] : ["picked up", "of its pick-ups"];
+    g += t[job].map(([sq, sh, per]) => { const p = mid(sq); return `<rect class="hit" x="${p.x - 20}" y="${p.y - 20}" width="40" height="40"><title>Tile at ${Z[sq]}: ${per} ${what[0]} a match (${pc(sh)} ${what[1]})</title></rect>`; }).join("");
     return `<svg class="field" viewBox="0 0 240 240" role="img" aria-label="${esc(label)}">${g}</svg>`;
   }
+  // A team's two heatmaps side by side: where it scores from, where it collects.
+  const solo = (t) => `<div class="duo">
+      <figure>${field(t, "shots", null, mapWords(t), true)}<figcaption>Where you score from</figcaption></figure>
+      <figure>${field(t, "picks", null, mapWords(t), true)}<figcaption>Where you collect</figcaption></figure>
+    </div>`;
   const mapWords = (t) => { const s = zones(t.shots), p = zones(t.picks); return `Field map for ${t.n} ${t.name}: scores most from ${s.slice(0, 2).map((x) => x[0]).join(" and ")}; picks up most at ${p.slice(0, 2).map((x) => x[0]).join(" and ") || "no tile we saw"}.`; };
   const floorHead = (t) => { const s = zones(t.shots)[0]; return s[1] >= 0.5 ? `You set up shop at <b>${s[0]}</b>.` : `You scored from all over. <b>${cap(s[0])}</b> saw the most.`; };
   const floorLine = (t) => {
@@ -56,9 +78,10 @@
   const tile = (k, v, sub) => `<div class="tile"><dt>${k}</dt><dd>${v}${sub ? `<small>${sub}</small>` : ""}</dd></div>`;
   const card = (label, body, cls) => `<section class="card${cls ? " " + cls : ""}"><p class="label">${label}</p>${body}</section>`;
   const duo = (t, o) => `<div class="duo">
-      <figure>${field(t, o, mapWords(t), true)}<figcaption><span class="mono">${t.n}</span>${esc(t.name)}</figcaption></figure>
-      <figure>${field(o, t, mapWords(o), true)}<figcaption><span class="mono">${o.n}</span>${esc(o.name)}</figcaption></figure>
-    </div>`;
+      <figure>${field(t, "shots", o, `Scoring: ${mapWords(t)} ${mapWords(o)}`, true)}<figcaption>Scoring</figcaption></figure>
+      <figure>${field(t, "picks", o, `Collecting, ${t.name} and ${o.name}`, true)}<figcaption>Collecting</figcaption></figure>
+    </div>
+    <ul class="key"><li class="shot">${esc(t.name)} scores</li><li class="pick">${esc(t.name)} collects</li><li class="both">${esc(o.name)}</li></ul>`;
   const syncWords = (t, a) => `As you both played on day 1, you and ${a.team} share ${pc(a.same)} of your tiles. They work enough other tiles to cut that to ${pc(a.fit)} without learning anything new, the lowest of any partner we could run for you.`;
   const clashWords = (b) => `${pc(b.same)} of your tiles are also theirs as played, and ${pc(b.fit)} still are after they make all the room they can, the most of any partner. That is two robots with the same good idea. If you draw each other, sort out who takes which side in the queue.`;
 
@@ -67,7 +90,6 @@
       <h2>${head}</h2>
       <p class="lead">${words}</p>
       ${duo(t, by.get(p.team))}
-      <ul class="key"><li class="shot">Scores from</li><li class="pick">Picks up</li><li class="both">Both robots use it</li></ul>
       <dl class="tiles four">
         ${tile("Same tiles", pc(p.same), "as played on day 1")}
         ${tile("After making room", pc(p.fit), "they shift to tiles they already use")}
@@ -111,9 +133,8 @@
       out.push(card("02 · Your field", `
         <h2>${floorHead(t)}</h2>
         <p class="lead">${floorLine(t)}</p>
-        ${field(t, null, mapWords(t))}
-        <ul class="key"><li class="shot">Scores from (brighter is more)</li><li class="pick">Picks up (bigger is more)</li></ul>
-        <p class="note">Every match is turned so your alliance station is on the left, with your HIVE, LOADING ZONE and GARDEN outlined in yellow. Tap or hover a tile for its figures.</p>`));
+        ${solo(t)}
+        <p class="note">Brighter is more. Every match is turned so your alliance station is on the left, with your HIVE, LOADING ZONE and GARDEN outlined in yellow. The small circles are the FLOWERS. Tap or hover a tile for its figures.</p>`));
       out.push(card("03 · Your cycles", `
         <p class="big">${one(t.cycle)}<small>seconds a cycle · ${nth(t.place.cycle)} fastest</small></p>
         <dl class="tiles">
@@ -126,21 +147,17 @@
       const a = t.sync[0], b = t.clash[0];
       out.push(pairCard("04 · Best alliance fit", `Your field maps fit best with <b>${esc(name(a.team))}</b>.`, t, a, syncWords(t, a), t.sync.slice(1), "Next best fits"));
       out.push(pairCard("05 · Elbows out", `You and <b>${esc(name(b.team))}</b> want the same tiles.`, t, b, clashWords(b), t.clash.slice(1), "Also close quarters"));
-      out.push(card("06 · Dream alliance partners", `
-        <h2>Add the points, subtract the traffic.</h2>
-        <ul class="rows">${t.dream.map((q) => `<li><span>${link(q.team)}<br><small>${pc(q.same)} same tiles · ${one(q.lost)} lost to waiting</small></span><span class="v">${one(q.meshed)} <small>pts</small></span></li>`).join("")}</ul>
-        <p class="note">Your scouted points plus theirs, less what a simulated TELEOP says the alliance loses by waiting for each other on a tile. This list favours high scorers. The two cards above compare field maps alone.</p>`));
     } else {
       out.push(card("02 · Your field", `<h2>The map is still blank.</h2><p class="lead">Our scouts did not record enough scoring cycles for ${esc(t.name)} on day 1 to draw a field map or try it with alliance partners. Sunday's matches fill it in.</p>`));
     }
 
-    if (t.day1.length) out.push(card("07 · Day 1, match by match", `
+    if (t.day1.length) out.push(card("06 · Day 1, match by match", `
       <div class="table-wrap"><table><thead><tr><th>Match</th><th>Partner</th><th>Opponents</th><th class="r">Score</th><th class="r">You</th></tr></thead><tbody>
       ${t.day1.map((m) => `<tr><td>${m.label} <span class="res ${m.us > m.them ? "W" : m.us < m.them ? "L" : "T"}">${m.us > m.them ? "W" : m.us < m.them ? "L" : "T"}</span></td><td>${m.partner ? link(m.partner) : "–"}</td><td>${m.opp.map(link).join("<br>")}</td><td class="r">${m.us}–${m.them}</td><td class="r">${m.pts == null ? "–" : one(m.pts)}</td></tr>`).join("")}
       </tbody></table></div>
       <p class="note">Score is the official alliance score. You is your robot's scouted points in that match; a dash means we had no scout on you.</p>`));
 
-    if (t.day2.length) out.push(card("08 · Sunday's qualifications", `
+    if (t.day2.length) out.push(card("07 · Sunday's qualifications", `
       <h2>${t.day2.length} match${t.day2.length === 1 ? "" : "es"} to come.</h2>
       <div class="table-wrap"><table><thead><tr><th>Match</th><th>Partner</th><th class="r">Shared tiles</th><th>Opponents</th></tr></thead><tbody>
       ${t.day2.map((m) => `<tr><td>${m.label}<br><span class="mono">${m.time}</span></td><td>${m.partner ? link(m.partner) : "–"}</td><td class="r">${m.same == null ? "–" : `${pc(m.same)} → ${pc(m.fit)}`}</td><td>${m.opp.map(link).join("<br>")}</td></tr>`).join("")}
@@ -149,7 +166,7 @@
 
     out.push(card("How to read this", `
       <p class="note">Everything here comes from Lebob's match scouting on Friday's practice and Saturday's qualifications: ${E.reports} reports across ${E.teams} teams, two to four matches a robot. That is a small sample, and a scout's tap is not a referee's count.</p>
-      <p class="note">Same tiles compares where two robots score from and where they pick up in TELEOP: each field map is turned into shares that add to 100%, and the shares the two have in common are added up. Lost to waiting comes from a simulation that plays 200 TELEOPs for the alliance with their scouted cycle times. It is a model. It has not been checked against results, robots only block each other on a tile, and AUTO is left out.</p>
+      <p class="note">Same tiles compares where two robots score from and where they pick up in TELEOP: each field map is turned into shares that add to 100%, and the shares the two have in common are added up. On a pair's maps the filled shape is you and the white outline is your partner. Lost to waiting comes from a simulation that plays 200 TELEOPs for the alliance with their scouted cycle times. It is a model. It has not been checked against results, robots only block each other on a tile, and AUTO is left out.</p>
       <p class="note">After making room asks what a partner could do about the overlap. You play as you did. The partner may lean up to twice as hard on any tile it already used on day 1, never on a new one, and moves its scoring and collecting to the tiles you use least. A robot that works many tiles can make room for more teams, so it is recommended more often. Best alliance fit is the partner that leaves the least overlap this way, and Elbows out the one that leaves the most. Doubling is our assumption.</p>`));
 
     out.push(`<nav class="nav" aria-label="Teams"><a class="btn" href="#${prev.n}">← ${prev.n}</a><a class="btn" href="#">All teams</a><button class="btn go" id="share" type="button">Copy link</button><a class="btn" href="#${next.n}">${next.n} →</a></nav>`);
@@ -170,15 +187,13 @@
     }
     if (t.can) {
       const a = t.sync[0], b = t.clash[0];
-      s.push({ html: line(0, `<p class="s-kicker">Your field</p>`) + line(1, `<h2 class="s-head">${floorHead(t)}</h2>`) + line(2, field(t, null, mapWords(t)), "map") });
+      s.push({ html: line(0, `<p class="s-kicker">Your field</p>`) + line(1, `<h2 class="s-head">${floorHead(t)}</h2>`) + line(2, solo(t), "map") });
       s.push({ html: line(0, `<p class="s-kicker">Your cycles</p>`) + line(1, `<p class="s-count"><b data-count="${t.cycle}">0.0</b></p><p class="s-text">seconds from shot to shot, ${nth(t.place.cycle)} fastest here</p>`)
         + line(4, `<p class="s-text">${one(t.perMatch)} cycles a match, ${pc(t.acc)} of a full load scored each time.</p>`) });
       s.push({ html: line(0, `<p class="s-kicker">Best alliance fit</p>`) + line(1, `<h2 class="s-head">Your field maps fit best with <b>${esc(name(a.team))}</b>.</h2>`) + line(3, duo(t, by.get(a.team)), "map")
         + line(5, `<p class="s-text">They can make room until only <b data-count="${Math.round(a.fit * 100)}" data-whole="1">0</b>% of your tiles are shared.</p>`) });
       s.push({ html: line(0, `<p class="s-kicker">Elbows out</p>`) + line(1, `<h2 class="s-head">You and <b>${esc(name(b.team))}</b> want the same tiles.</h2>`) + line(3, duo(t, by.get(b.team)), "map")
         + line(5, `<p class="s-text"><b data-count="${Math.round(b.fit * 100)}" data-whole="1">0</b>% of your tiles are theirs even after they make room.</p>`) });
-      const d = t.dream[0];
-      s.push({ yellow: true, html: line(0, `<p class="s-kicker">Dream alliance partner</p>`) + line(2, `<h2 class="s-huge">${esc(name(d.team))}</h2>`) + line(4, `<p class="s-text"><b data-count="${d.meshed}">0.0</b> points a match together, after traffic.</p>`) });
     }
     const m = t.day2[0];
     s.push({ html: line(0, `<p class="s-kicker">Sunday</p>`) + line(1, `<h2 class="s-head">${t.day2.length ? `<b>${t.day2.length}</b> qualification${t.day2.length === 1 ? "" : "s"} to come.` : "That was your day 1."}</h2>`)

@@ -157,7 +157,6 @@ body.in-story { overflow: hidden; }
 .s-head { font-size: clamp(1.75rem, 7.5vw, 2.5rem); line-height: 1.12; letter-spacing: -.02em; font-weight: 700; }
 .s-head b, .s-text b { color: var(--accent); font-weight: 700; }
 .story.yellow .s-text b { color: #000; }
-.story.yellow .s-count { color: #000; }
 .s-count { font-size: clamp(5rem, 28vw, 9rem); font-weight: 700; line-height: .95; letter-spacing: -.04em; color: var(--accent); font-variant-numeric: tabular-nums; }
 .s-text { font-size: 1.1875rem; line-height: 1.45; max-width: 30ch; }
 .s-text b { font-variant-numeric: tabular-nums; }
@@ -179,11 +178,6 @@ body.in-story { overflow: hidden; }
   @keyframes grow { from { transform: scaleX(0); } }
 }
 
-/* The halfway line, and the half Lebob leaves to its partner. */
-.field .mid { stroke: #d6d7d1; stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
-.field .tag.yours { font-size: 10px; font-weight: 600; fill: var(--accent); }
-.story.yellow .duo figcaption, .story.yellow .duo figcaption .mono, .story.yellow .key { color: #000; }
-.story.yellow .key .shot::before { box-shadow: 0 0 0 1.5px #000; }
 
 /* Music on or off, beside Skip. */
 .s-sound { position: absolute; top: 28px; left: max(16px, calc(50% - 17rem + 16px)); padding: .35rem .7rem; font: 500 .75rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: inherit; background: none; border: 1px solid currentColor; border-radius: var(--radius); cursor: pointer; opacity: .8; }

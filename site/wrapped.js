@@ -58,11 +58,7 @@
   // A robot's field map: where it collects (red) under where it scores from in TELEOP (yellow), each a smooth heatmap,
   // brighter where there was more. The field is as the strategy app draws it: six tiles a side, the team's own
   // alliance on the left, its own HIVE, LOADING ZONE and GARDEN outlined yellow. `small` drops the small labels.
-  // `half` marks the halfway line. "far" also keeps only the tiles on the opposing half (columns D to F) and marks the
-  // other half as left to the partner, which is Lebob's plan.
-  function field(t, label, small, half) {
-    const far = half === "far";
-    if (far) t = { ...t, shots: t.shots.filter((x) => x[0] >= "D"), picks: t.picks.filter((x) => x[0] >= "D") };
+  function field(t, label, small) {
     let g = "";
     for (let i = 1; i < 6; i++) g += `<path class="line" d="M${i * CELL} 0V240M0 ${i * CELL}H240"/>`;
     g += heat(t.picks, "picks") + heat(t.shots, "shots");
@@ -71,8 +67,6 @@
       + '<rect class="place own fill" x="3" y="233" width="44" height="5.5" rx="2"/><rect class="place fill" x="193" y="1.5" width="44" height="5.5" rx="2"/>'
       + '<circle class="flower" cx="81" cy="6" r="3.5"/><circle class="flower" cx="233" cy="80" r="3.5"/><circle class="flower" cx="7" cy="159" r="3.5"/><circle class="flower" cx="158" cy="234" r="3.5"/>'
       + '<text class="tag" x="100.5" y="121">HIVE</text><text class="tag" x="139.5" y="121">HIVE</text>';
-    if (half) g += '<path class="mid" d="M120 0V240"/>';
-    if (far) g += '<text class="tag yours" x="60" y="196">LEFT</text><text class="tag yours" x="60" y="208">FOR YOU</text>';
     if (!small) g += '<text class="tag sm" x="13" y="58">LOAD</text><text class="tag sm" x="13" y="65">ZONE</text><text class="tag sm" x="227" y="178">LOAD</text><text class="tag sm" x="227" y="185">ZONE</text>'
       + '<text class="tag sm" x="25" y="227">GARDEN</text><text class="tag sm" x="215" y="13">GARDEN</text>'
       + '<text class="tag sm" x="81" y="15">FLOWER</text><text class="tag sm" x="216" y="80">FLOWER</text><text class="tag sm" x="24" y="159">FLOWER</text><text class="tag sm" x="158" y="225">FLOWER</text>';
@@ -99,55 +93,8 @@
       <figure>${field(t, mapWords(t), true)}<figcaption><span class="mono">${t.n}</span>${esc(t.name)}</figcaption></figure>
       <figure>${field(o, mapWords(o), true)}<figcaption><span class="mono">${o.n}</span>${esc(o.name)}</figcaption></figure>
     </div>${mapKey}`;
-  // The plan with Lebob as a picture: the team's day 1 map beside Lebob's opposing-half tiles only.
-  const plan = (t, o) => `<div class="duo">
-      <figure>${field(t, mapWords(t), true, "mid")}<figcaption><span class="mono">${t.n}</span>${esc(t.name)}, as you played</figcaption></figure>
-      <figure>${field(o, `Field map for ${o.n} ${o.name} on the opposing half only, with your alliance's half left empty.`, true, "far")}<figcaption><span class="mono">${o.n}</span>${esc(o.name)}, opposing half</figcaption></figure>
-    </div>${mapKey}`;
   const syncWords = (t, a) => `As you both played on day 1, you and ${a.team} share ${pc(a.same)} of your tiles. If they move a third of their game onto other tiles they already use, that comes down to ${pc(a.fit)}, level with the lowest of any robot in the top half on points.`;
   const clashWords = (b) => `${pc(b.same)} of your tiles are also theirs as played, and ${pc(b.fit)} still are after they move a third of their game out of your way, the most of any partner. That is two robots with the same good idea. If you draw each other, sort out who takes which side in the queue.`;
-
-  // A team with Lebob (29550) as its partner: what our scouting says about the two maps, for the team's own page.
-  const US = 29550;
-  // Lebob's plan is to play on the opposing alliance's half and leave its own alliance's half to its partner, so the
-  // card is about what is left of the overlap when Lebob is over there.
-  const lebobHead = (l) => (l.away <= 0.08 ? "Lebob takes the opposing half. Your side is yours." : l.away <= 0.2 ? "Lebob takes the opposing half. You would barely meet." : "You work the opposing half too. Worth a chat with Lebob.");
-  // Where the two robots do the same job on the same tiles, by game element, biggest first. `far` looks only at the
-  // opposing half (columns D to F).
-  function sharedAt(t, o, job, far) {
-    const theirs = new Map(o[job].map((x) => [x[0], x[1]])), m = new Map();
-    t[job].forEach(([sq, sh]) => { const both = Math.min(sh, theirs.get(sq) || 0); if (both >= 0.03 && (!far || sq >= "D")) m.set(Z[sq], (m.get(Z[sq]) || 0) + both); });
-    return [...m].sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => x[0]);
-  }
-  // Why the figure is what it is, in a sentence or two, for the card and the story card.
-  const lebobWhy = (l) => (l.away <= 0.005
-    ? "Lebob plays on the opposing alliance's half of the field, so your alliance's side stays clear for your cycles. On day 1's maps the two of you would not meet at all."
-    : "Lebob plays on the opposing alliance's half of the field, so your alliance's side stays clear for your cycles.");
-  function lebobWords(t) {
-    const l = t.lebob, us = by.get(US), L = E.lebob, score = sharedAt(t, us, "shots", true), collect = sharedAt(t, us, "picks", true);
-    const where = [score.length && `scoring from ${score.join(" and ")}`, collect.length && `collecting at ${collect.join(" and ")}`].filter(Boolean).join(", and ");
-    const game = t.day2.find((m) => m.partner === US);
-    const lead = `${lebobWhy(l)}${l.same - l.away >= 0.03 ? ` Had you both played your day 1 games side by side, you would have ${pc(1 - l.same)} of your tiles to yourself. With Lebob across the field it is ${pc(1 - l.away)}.` : ""}`;
-    const more = `On day 1 you did ${pc(l.shotsHome)} of your scoring and ${pc(l.picksHome)} of your collecting on your own half. Lebob did ${pc(L.awayShots)} of its scoring and ${pc(L.awayPicks)} of its collecting on the opposing half, so this is a game it already plays. `
-      + `${l.away > 0.005 && where ? `What is left to sort out between you: ${where}. ` : ""}`
-      + `${game ? `You play together in ${game.label} at ${game.time} on Sunday.` : ""}`;
-    return `<p class="lead">${lead}</p><p class="more">${more}</p>`;
-  }
-  function lebobCard(label, t) {
-    const l = t.lebob, us = by.get(US);
-    return card(label, `
-      <p class="big">${pc(1 - l.away)}<small>of your tiles to yourself with Lebob as your partner</small></p>
-      <h2>${lebobHead(l)}</h2>
-      ${lebobWords(t)}
-      ${plan(t, us)}
-      <dl class="tiles four">
-        ${tile("Lebob on the opposing half", pc(1 - l.away), "of your tiles to yourself")}
-        ${tile("Both as played", pc(1 - l.same), "of your tiles to yourself on day 1's maps")}
-        ${tile("Lost to waiting", one(l.lost), "points a match, simulated as played")}
-        ${tile("As an alliance", one(l.meshed), "points a match")}
-      </dl>
-      <p class="note">Each map has its own alliance on the left, so the opposing half is the right-hand half of both. The dashed line is halfway. Lebob's map shows only the opposing-half tiles it used on day 1, in the shares it used them, and that is what the opposing-half figure is worked out from. Lebob made this page, so read this card knowing that. The figures are worked out the same way for every team, and Lebob's own points are ${one(us.pts)} a match, ${nth(us.place.pts)} of ${E.teams}.</p>`);
-  }
 
   function pairCard(label, head, t, p, words, rest, restLabel) {
     return card(label, `
@@ -213,7 +160,6 @@
       const a = t.sync[0], b = t.clash[0];
       out.push(pairCard(num("Best alliance fit"), `Your field maps fit best with <b>${esc(name(a.team))}</b>.`, t, a, syncWords(t, a), t.sync.slice(1), "Next best fits"));
       out.push(pairCard(num("Elbows out"), `You and <b>${esc(name(b.team))}</b> want the same tiles.`, t, b, clashWords(b), t.clash.slice(1), "Also close quarters"));
-      if (t.lebob) out.push(lebobCard(num("You and Lebob"), t));
     } else {
       out.push(card(num("Your field"), `<h2>The map is still blank.</h2><p class="lead">Our scouts did not record enough scoring cycles for ${esc(t.name)} on day 1 to draw a field map or try it with alliance partners. Sunday's matches fill it in.</p>`));
     }
@@ -283,10 +229,6 @@
       s.push({ html: line(0, `<p class="s-kicker">Elbows out</p>`) + line(1, `<h2 class="s-head">You and <b>${esc(name(b.team))}</b> want the same tiles.</h2>`) + line(3, duo(t, by.get(b.team)), "map")
         + line(5, `<p class="s-text"><b data-count="${Math.round(b.fit * 100)}" data-whole="1">0</b>% of your tiles are theirs even after they make room.</p>`) });
     }
-    if (t.lebob) s.push({ yellow: true, html: line(0, `<p class="s-kicker">You and Lebob as an alliance</p>`)
-      + line(1, `<p class="s-count"><b data-count="${100 - Math.round(t.lebob.away * 100)}" data-whole="1">0</b>%</p><p class="s-text">of your tiles to yourself. Side by side as on day 1, only <b>${pc(1 - t.lebob.same)}</b>.</p>`)
-      + line(3, plan(t, by.get(US)), "map")
-      + line(5, `<p class="s-text">${lebobWhy(t.lebob)}</p>`) });
     { const f = funBits(t).filter((x) => x[0] !== "Favourite tile" && x[0] !== "Best to quietest match").slice(0, 3);
       if (f.length >= 2) s.push({ html: line(0, `<p class="s-kicker">Things nobody asked us to count</p>`) + f.map(([k, v, text], i) => line(2 + i * 4, `<p class="s-fun"><b>${v}</b><span>${k.toLowerCase()}</span></p><p class="s-text sm">${text}</p>`)).join("") }); }
     const m = t.day2[0];

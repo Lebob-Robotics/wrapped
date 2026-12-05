@@ -175,24 +175,6 @@ base.forEach((t) => {
   t.title = t.can && got ? { name: got.title, line: got.line(t) } : { name: "The Wildcard", line: "Our scouts saw too little on day 1 to draw a map. Day 2 is a blank page." };
 });
 
-// Every team with us (29550) as its partner, one job at a time: the overlap as played, what is left once we make
-// room for it, and what is left under our own plan, which is to play on the opposing alliance's half of the field
-// (columns D to F in the maps' view) and leave our alliance's half to our partner. `away` keeps only our day 1 tiles
-// on that half, in the shares we used them. `rank` is our place among the robots its Best alliance fit picks from.
-const US = 29550;
-const farHalf = (m) => { const far = [...m].filter(([sq]) => sq >= "D"), total = far.reduce((x, [, v]) => x + v, 0); return { share: total, map: new Map(far.map(([sq, v]) => [sq, v / total])) }; };
-const nearShare = (m) => [...m].filter(([sq]) => sq < "D").reduce((x, [, v]) => x + v, 0);
-base.forEach((t) => {
-  if (!t.can || t.n === US || !by.get(US)?.can) return;
-  const me = robots.get(t.n), us = robots.get(US), p = pair.get(key(t.n, US));
-  if (!p) return;
-  const job = (k) => { const T = shares(me[k]), U = shares(us[k]); return me[k].length && us[k].length ? [r2(overlap(T, U)), r2(overlap(T, makeRoom(U, T))), r2(overlap(T, farHalf(U).map)), r2(nearShare(T))] : [null, null, null, null]; };
-  const [shots, shotsFit, shotsAway, shotsHome] = job("shots"), [picks, picksFit, picksAway, picksHome] = job("pickups");
-  const mean = (...xs) => { const have = xs.filter((v) => v != null); return have.length ? r2(have.reduce((x, v) => x + v, 0) / have.length) : null; };
-  const fit = r2(roomFor(me, us));
-  const pool = withTeam(t.n).filter((q) => by.get(q.team).pts >= WORTH);
-  t.lebob = { same: p.same, fit, shots, shotsFit, picks, picksFit, away: mean(shotsAway, picksAway), shotsAway, picksAway, shotsHome, picksHome, lost: p.lost, meshed: p.meshed, rank: 1 + pool.filter((q) => q.fit < fit).length, of: pool.length };
-});
 
 // Day 2: who each team plays with, and how the two maps sit together.
 base.forEach((t) => {
@@ -220,7 +202,6 @@ const event = {
   },
 };
 
-{ const us = robots.get(US); if (us && can(us)) event.lebob = { awayShots: r2(farHalf(shares(us.shots)).share), awayPicks: r2(farHalf(shares(us.pickups)).share) }; }
 const out = { event, zones: zoneOf, teams: base.sort((a, b) => a.n - b.n) };
 fs.writeFileSync(path.join(here, "../site/data.js"), `window.WRAPPED = ${JSON.stringify(out)};\n`);
 console.log(`${base.length} teams, ${able.length} with a map and cycle time, ${pair.size} pairs, ${playedGames.length} of ${games.length} matches played`);
@@ -234,4 +215,3 @@ for (const k of ["sync", "clash"]) { const hit = base.filter((t) => t[k]?.some((
 console.log("29550 sync", JSON.stringify(by.get(29550).sync), "clash", JSON.stringify(by.get(29550).clash));
 console.log("recommended from", WORTH, "points a match up:", base.filter((t) => t.pts >= WORTH).length, "teams");
 { const first = new Map(); base.filter((t) => t.sync).forEach((t) => first.set(t.sync[0].team, (first.get(t.sync[0].team) ?? 0) + 1)); console.log("best fit for:", [...first].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, c]) => n + " " + by.get(n).name + ": " + c).join(" | ")); }
-{ const ls = base.filter((t) => t.lebob).map((t) => t.lebob); console.log("lebob cards:", ls.length, JSON.stringify(event.lebob), "| away <=8%:", ls.filter((l) => l.away <= 0.08).length, "<=20%:", ls.filter((l) => l.away > 0.08 && l.away <= 0.2).length, "above:", ls.filter((l) => l.away > 0.2).length, "max", Math.max(...ls.map((l) => l.away)), JSON.stringify(by.get(37615).lebob)); }

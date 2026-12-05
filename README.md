@@ -35,6 +35,8 @@ Push to `main`. `.github/workflows/pages.yml` uploads `site/`. In the repository
 - Places on the field are named by game element (HIVE, LOADING ZONE, GARDEN, FLOWER), from the `ZONES` table in
   `tools/build.mjs`, with each team's own alliance on the left of its map.
 - Opening a team plays its story once a browser session; Replay story on the page plays it again.
-- Heatmaps are drawn in the browser with SVG filters (`field` in `site/wrapped.js`): a soft spot per tile used, blurred
-  and cut off at four levels, so neighbouring tiles run into one smooth shape. A partner is a white outline on top.
+- Heatmaps are drawn in the browser (`surface`, `heat` and `field` in `site/wrapped.js`). Each tile's figure sits at its
+  centre and the floor between tiles is interpolated from the four tiles around it, so busy neighbours read as one
+  ridge. The surface is drawn as fine dots, blurred and cut off at four levels. Collecting is red, under scoring in
+  yellow, on the one field.
 - Best alliance fit only recommends robots in the top half on scouted points (`WORTH` in `tools/build.mjs`).

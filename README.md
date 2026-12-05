@@ -41,4 +41,5 @@ Push to `main`. `.github/workflows/pages.yml` uploads `site/`. In the repository
   yellow, on the one field.
 - Best alliance fit only recommends robots in the top half on scouted points (`WORTH` in `tools/build.mjs`).
 - You and Lebob: every other team's page and story has a card on pairing with 29550 (`US` in `tools/build.mjs` and
-  `site/wrapped.js`): overlap as played, what is left once Lebob makes room, and where the overlap is.
+  `site/wrapped.js`): overlap as played, and what is left when Lebob plays only the opposing alliance's half (columns D to F), which is
+  its plan as a partner.

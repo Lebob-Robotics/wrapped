@@ -98,20 +98,24 @@
 
   // A team with Lebob (29550) as its partner: what our scouting says about the two maps, for the team's own page.
   const US = 29550;
-  const lebobHead = (l) => (l.fit <= 0.08 ? "Lebob can stay off your tiles." : l.fit <= 0.2 ? "Lebob can mostly stay out of your way." : "You and Lebob would need a plan.");
-  // Where the two robots do the same job on the same tiles, by game element, biggest first.
-  function sharedAt(t, o, job) {
+  // Lebob's plan is to play on the opposing alliance's half and leave its own alliance's half to its partner, so the
+  // card is about what is left of the overlap when Lebob is over there.
+  const lebobHead = (l) => (l.away <= 0.08 ? "Lebob takes the opposing half. Your side is yours." : l.away <= 0.2 ? "Lebob takes the opposing half. You would barely meet." : "You work the opposing half too. Worth a chat with Lebob.");
+  // Where the two robots do the same job on the same tiles, by game element, biggest first. `far` looks only at the
+  // opposing half (columns D to F).
+  function sharedAt(t, o, job, far) {
     const theirs = new Map(o[job].map((x) => [x[0], x[1]])), m = new Map();
-    t[job].forEach(([sq, sh]) => { const both = Math.min(sh, theirs.get(sq) || 0); if (both >= 0.03) m.set(Z[sq], (m.get(Z[sq]) || 0) + both); });
+    t[job].forEach(([sq, sh]) => { const both = Math.min(sh, theirs.get(sq) || 0); if (both >= 0.03 && (!far || sq >= "D")) m.set(Z[sq], (m.get(Z[sq]) || 0) + both); });
     return [...m].sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => x[0]);
   }
   function lebobWords(t) {
-    const l = t.lebob, us = by.get(US), score = sharedAt(t, us, "shots"), collect = sharedAt(t, us, "picks");
+    const l = t.lebob, us = by.get(US), L = E.lebob, score = sharedAt(t, us, "shots", true), collect = sharedAt(t, us, "picks", true);
     const where = [score.length && `scoring from ${score.join(" and ")}`, collect.length && `collecting at ${collect.join(" and ")}`].filter(Boolean).join(", and ");
     const game = t.day2.find((m) => m.partner === US);
-    return `As you both played on day 1, you and Lebob share ${pc(l.same)} of your tiles: ${pc(l.shots)} of where you score from and ${pc(l.picks)} of where you collect. ${where ? `The overlap is ${where}. ` : ""}`
-      + `Lebob scored from ${us.shots.length} different tiles, the most at the event, so it has other places to go. If it shifts to the tiles you use least, ${pc(l.fit)} of your tiles are still shared (${pc(l.shotsFit)} scoring, ${pc(l.picksFit)} collecting). `
-      + `That puts Lebob ${l.rank === 1 ? "first" : "#" + l.rank} of the ${l.of} robots your best fit is picked from.${game ? ` You play together in ${game.label} at ${game.time} on Sunday.` : ""}`;
+    return `Lebob's plan as a partner is to play on the opposing alliance's half of the field and leave your alliance's half to you. It already works over there: ${pc(L.awayShots)} of its day 1 scoring and ${pc(L.awayPicks)} of its collecting came from the opposing half. `
+      + `You did ${pc(l.shotsHome)} of your scoring and ${pc(l.picksHome)} of your collecting on your own half. `
+      + `As you both played on day 1 you share ${pc(l.same)} of your tiles. With Lebob on the opposing half only, that is ${pc(l.away)} (${pc(l.shotsAway)} scoring, ${pc(l.picksAway)} collecting)${where ? `, and what is left is ${where}` : ""}.`
+      + `${game ? ` You play together in ${game.label} at ${game.time} on Sunday.` : ""}`;
   }
   function lebobCard(label, t) {
     const l = t.lebob, us = by.get(US);
@@ -121,11 +125,11 @@
       ${duo(t, us)}
       <dl class="tiles four">
         ${tile("Same tiles", pc(l.same), "as played on day 1")}
-        ${tile("After Lebob makes room", pc(l.fit), "it shifts to tiles it already uses")}
-        ${tile("Lost to waiting", one(l.lost), "points a match, simulated")}
+        ${tile("Lebob on the opposing half", pc(l.away), "of your tiles still shared")}
+        ${tile("Lost to waiting", one(l.lost), "points a match, simulated as played")}
         ${tile("As an alliance", one(l.meshed), "points a match")}
       </dl>
-      <p class="note">Lebob made this page, so read this card knowing that. The figures are worked out the same way as for every other pair, and Lebob's own points are ${one(us.pts)} a match, ${nth(us.place.pts)} of ${E.teams}.</p>`);
+      <p class="note">Each map has its own alliance on the left, so the opposing half is the right-hand half of both. Lebob's map shows everything it did on day 1; the opposing-half figure keeps only its tiles on the right, in the shares it used them. Lebob made this page, so read this card knowing that. The figures are worked out the same way for every team, and Lebob's own points are ${one(us.pts)} a match, ${nth(us.place.pts)} of ${E.teams}.</p>`);
   }
 
   function pairCard(label, head, t, p, words, rest, restLabel) {
@@ -242,7 +246,7 @@
         + line(5, `<p class="s-text"><b data-count="${Math.round(b.fit * 100)}" data-whole="1">0</b>% of your tiles are theirs even after they make room.</p>`) });
     }
     if (t.lebob) s.push({ html: line(0, `<p class="s-kicker">You and Lebob</p>`) + line(1, `<h2 class="s-head">${lebobHead(t.lebob)}</h2>`) + line(3, duo(t, by.get(US)), "map")
-      + line(5, `<p class="s-text">You share <b>${pc(t.lebob.same)}</b> of your tiles as played. Lebob can make room until it is <b data-count="${Math.round(t.lebob.fit * 100)}" data-whole="1">0</b>%.</p>`) });
+      + line(5, `<p class="s-text">You share <b>${pc(t.lebob.same)}</b> of your tiles as played. With Lebob on the opposing half it is <b data-count="${Math.round(t.lebob.away * 100)}" data-whole="1">0</b>%.</p>`) });
     const m = t.day2[0];
     s.push({ html: line(0, `<p class="s-kicker">Sunday</p>`) + line(1, `<h2 class="s-head">${t.day2.length ? `<b>${t.day2.length}</b> qualification${t.day2.length === 1 ? "" : "s"} to come.` : "That was your day 1."}</h2>`)
       + (m ? line(3, `<p class="s-text">First up: ${m.label} at ${m.time}${m.partner ? ` with ${esc(name(m.partner))}` : ""}.</p>`) : "")

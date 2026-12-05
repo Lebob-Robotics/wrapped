@@ -229,7 +229,7 @@
       s.push({ html: line(0, `<p class="s-kicker">Elbows out</p>`) + line(1, `<h2 class="s-head">You and <b>${esc(name(b.team))}</b> want the same tiles.</h2>`) + line(3, duo(t, by.get(b.team)), "map")
         + line(5, `<p class="s-text"><b data-count="${Math.round(b.fit * 100)}" data-whole="1">0</b>% of your tiles are theirs even after they make room.</p>`) });
     }
-    { const f = funBits(t).filter((x) => x[0] !== "Favourite tile" && x[0] !== "Best to quietest match").slice(0, 3);
+    { const all = funBits(t), f = ["Tiles visited", "Favourite tile", "Field twin"].map((k) => all.find((x) => x[0] === k)).filter(Boolean);
       if (f.length >= 2) s.push({ html: line(0, `<p class="s-kicker">Things nobody asked us to count</p>`) + f.map(([k, v, text], i) => line(2 + i * 4, `<p class="s-fun"><b>${v}</b><span>${k.toLowerCase()}</span></p><p class="s-text sm">${text}</p>`)).join("") }); }
     const m = t.day2[0];
     s.push({ html: line(0, `<p class="s-kicker">Sunday</p>`) + line(1, `<h2 class="s-head">${t.day2.length ? `<b>${t.day2.length}</b> qualification${t.day2.length === 1 ? "" : "s"} to come.` : "That was your day 1."}</h2>`)

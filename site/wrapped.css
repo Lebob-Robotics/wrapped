@@ -178,3 +178,9 @@ body.in-story { overflow: hidden; }
   @keyframes fade { from { opacity: 0; } }
   @keyframes grow { from { transform: scaleX(0); } }
 }
+
+/* The halfway line, and the half Lebob leaves to its partner. */
+.field .mid { stroke: #d6d7d1; stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+.field .tag.yours { font-size: 10px; font-weight: 600; fill: var(--accent); }
+.story.yellow .duo figcaption, .story.yellow .duo figcaption .mono, .story.yellow .key { color: #000; }
+.story.yellow .key .shot::before { box-shadow: 0 0 0 1.5px #000; }

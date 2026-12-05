@@ -160,6 +160,20 @@ base.forEach((t) => {
   t.title = t.can && got ? { name: got.title, line: got.line(t) } : { name: "The Wildcard", line: "Our scouts saw too little on day 1 to draw a map. Day 2 is a blank page." };
 });
 
+// Every team with us (29550) as its partner, one job at a time: the overlap as played, and what is left once we make
+// room for it. `rank` is our place among the robots its Best alliance fit picks from.
+const US = 29550;
+base.forEach((t) => {
+  if (!t.can || t.n === US || !by.get(US)?.can) return;
+  const me = robots.get(t.n), us = robots.get(US), p = pair.get(key(t.n, US));
+  if (!p) return;
+  const job = (k) => { const T = shares(me[k]), U = shares(us[k]); return me[k].length && us[k].length ? [r2(overlap(T, U)), r2(overlap(T, makeRoom(U, T)))] : [null, null]; };
+  const [shots, shotsFit] = job("shots"), [picks, picksFit] = job("pickups");
+  const fit = r2(roomFor(me, us));
+  const pool = withTeam(t.n).filter((q) => by.get(q.team).pts >= WORTH);
+  t.lebob = { same: p.same, fit, shots, shotsFit, picks, picksFit, lost: p.lost, meshed: p.meshed, rank: 1 + pool.filter((q) => q.fit < fit).length, of: pool.length };
+});
+
 // Day 2: who each team plays with, and how the two maps sit together.
 base.forEach((t) => {
   t.day2 = games.filter((g) => g.redScore == null && (g.red.includes(t.n) || g.blue.includes(t.n))).map((g) => {
@@ -199,3 +213,4 @@ for (const k of ["sync", "clash"]) { const hit = base.filter((t) => t[k]?.some((
 console.log("29550 sync", JSON.stringify(by.get(29550).sync), "clash", JSON.stringify(by.get(29550).clash));
 console.log("recommended from", WORTH, "points a match up:", base.filter((t) => t.pts >= WORTH).length, "teams");
 { const first = new Map(); base.filter((t) => t.sync).forEach((t) => first.set(t.sync[0].team, (first.get(t.sync[0].team) ?? 0) + 1)); console.log("best fit for:", [...first].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, c]) => n + " " + by.get(n).name + ": " + c).join(" | ")); }
+{ const ls = base.filter((t) => t.lebob).map((t) => t.lebob); console.log("lebob cards:", ls.length, "| fit <=8%:", ls.filter((l) => l.fit <= 0.08).length, "<=20%:", ls.filter((l) => l.fit > 0.08 && l.fit <= 0.2).length, "above:", ls.filter((l) => l.fit > 0.2).length, JSON.stringify(by.get(37615).lebob)); }

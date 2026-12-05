@@ -96,6 +96,38 @@
   const syncWords = (t, a) => `As you both played on day 1, you and ${a.team} share ${pc(a.same)} of your tiles. They work enough other tiles to cut that to ${pc(a.fit)} without learning anything new, the lowest of any robot in the top half on points.`;
   const clashWords = (b) => `${pc(b.same)} of your tiles are also theirs as played, and ${pc(b.fit)} still are after they make all the room they can, the most of any partner. That is two robots with the same good idea. If you draw each other, sort out who takes which side in the queue.`;
 
+  // A team with Lebob (29550) as its partner: what our scouting says about the two maps, for the team's own page.
+  const US = 29550;
+  const lebobHead = (l) => (l.fit <= 0.08 ? "Lebob can stay off your tiles." : l.fit <= 0.2 ? "Lebob can mostly stay out of your way." : "You and Lebob would need a plan.");
+  // Where the two robots do the same job on the same tiles, by game element, biggest first.
+  function sharedAt(t, o, job) {
+    const theirs = new Map(o[job].map((x) => [x[0], x[1]])), m = new Map();
+    t[job].forEach(([sq, sh]) => { const both = Math.min(sh, theirs.get(sq) || 0); if (both >= 0.03) m.set(Z[sq], (m.get(Z[sq]) || 0) + both); });
+    return [...m].sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => x[0]);
+  }
+  function lebobWords(t) {
+    const l = t.lebob, us = by.get(US), score = sharedAt(t, us, "shots"), collect = sharedAt(t, us, "picks");
+    const where = [score.length && `scoring from ${score.join(" and ")}`, collect.length && `collecting at ${collect.join(" and ")}`].filter(Boolean).join(", and ");
+    const game = t.day2.find((m) => m.partner === US);
+    return `As you both played on day 1, you and Lebob share ${pc(l.same)} of your tiles: ${pc(l.shots)} of where you score from and ${pc(l.picks)} of where you collect. ${where ? `The overlap is ${where}. ` : ""}`
+      + `Lebob scored from ${us.shots.length} different tiles, the most at the event, so it has other places to go. If it shifts to the tiles you use least, ${pc(l.fit)} of your tiles are still shared (${pc(l.shotsFit)} scoring, ${pc(l.picksFit)} collecting). `
+      + `That puts Lebob ${l.rank === 1 ? "first" : "#" + l.rank} of the ${l.of} robots your best fit is picked from.${game ? ` You play together in ${game.label} at ${game.time} on Sunday.` : ""}`;
+  }
+  function lebobCard(label, t) {
+    const l = t.lebob, us = by.get(US);
+    return card(label, `
+      <h2>${lebobHead(l)}</h2>
+      <p class="lead">${lebobWords(t)}</p>
+      ${duo(t, us)}
+      <dl class="tiles four">
+        ${tile("Same tiles", pc(l.same), "as played on day 1")}
+        ${tile("After Lebob makes room", pc(l.fit), "it shifts to tiles it already uses")}
+        ${tile("Lost to waiting", one(l.lost), "points a match, simulated")}
+        ${tile("As an alliance", one(l.meshed), "points a match")}
+      </dl>
+      <p class="note">Lebob made this page, so read this card knowing that. The figures are worked out the same way as for every other pair, and Lebob's own points are ${one(us.pts)} a match, ${nth(us.place.pts)} of ${E.teams}.</p>`);
+  }
+
   function pairCard(label, head, t, p, words, rest, restLabel) {
     return card(label, `
       <h2>${head}</h2>
@@ -114,6 +146,8 @@
     const i = teams.indexOf(t), prev = teams[(i + teams.length - 1) % teams.length], next = teams[(i + 1) % teams.length];
     const rec = `${t.w}–${t.l}${t.t ? "–" + t.t : ""}`;
     const out = [];
+    let no = 0;
+    const num = (title) => `${String(++no).padStart(2, "0")} · ${title}`;
     out.push(`<section class="card hero">
       <p class="num">${t.n} · ${esc(E.name)} · Day 1</p>
       <h1>${esc(t.name)}</h1>
@@ -127,7 +161,7 @@
 
     if (t.pts != null) {
       const sum = Math.max(0.1, t.auto + t.tele + t.park);
-      out.push(card("01 · Your day in points", `
+      out.push(card(num("Your day in points"), `
         <p class="big">${one(t.pts)}<small>points a match · ${nth(t.place.pts)} of ${E.teams}</small></p>
         <div class="split" role="img" aria-label="AUTO ${one(t.auto)}, TELEOP ${one(t.tele)}, parking ${one(t.park)} points a match">
           <i class="a" style="flex:${t.auto / sum}"></i><i class="t" style="flex:${t.tele / sum}"></i><i class="p" style="flex:${t.park / sum}"></i></div>
@@ -141,12 +175,12 @@
     }
 
     if (t.can) {
-      out.push(card("02 · Your field", `
+      out.push(card(num("Your field"), `
         <h2>${floorHead(t)}</h2>
         <p class="lead">${floorLine(t)}</p>
         ${solo(t)}
         <p class="note">Brighter is more. Every match is turned so your alliance station is on the left, with your HIVE, LOADING ZONE and GARDEN outlined in yellow. The small circles are the FLOWERS. Tap or hover a tile for its figures.</p>`));
-      out.push(card("03 · Your cycles", `
+      out.push(card(num("Your cycles"), `
         <p class="big">${one(t.cycle)}<small>seconds a cycle · ${nth(t.place.cycle)} fastest</small></p>
         <dl class="tiles">
           ${tile("Cycles a match", one(t.perMatch))}
@@ -156,19 +190,20 @@
         <p class="note">A cycle runs from one shot, through collecting, to the next shot. Load scored is pieces in per cycle out of a full load of 4, so shooting before you are full lowers it too.</p>`));
 
       const a = t.sync[0], b = t.clash[0];
-      out.push(pairCard("04 · Best alliance fit", `Your field maps fit best with <b>${esc(name(a.team))}</b>.`, t, a, syncWords(t, a), t.sync.slice(1), "Next best fits"));
-      out.push(pairCard("05 · Elbows out", `You and <b>${esc(name(b.team))}</b> want the same tiles.`, t, b, clashWords(b), t.clash.slice(1), "Also close quarters"));
+      out.push(pairCard(num("Best alliance fit"), `Your field maps fit best with <b>${esc(name(a.team))}</b>.`, t, a, syncWords(t, a), t.sync.slice(1), "Next best fits"));
+      out.push(pairCard(num("Elbows out"), `You and <b>${esc(name(b.team))}</b> want the same tiles.`, t, b, clashWords(b), t.clash.slice(1), "Also close quarters"));
+      if (t.lebob) out.push(lebobCard(num("You and Lebob"), t));
     } else {
-      out.push(card("02 · Your field", `<h2>The map is still blank.</h2><p class="lead">Our scouts did not record enough scoring cycles for ${esc(t.name)} on day 1 to draw a field map or try it with alliance partners. Sunday's matches fill it in.</p>`));
+      out.push(card(num("Your field"), `<h2>The map is still blank.</h2><p class="lead">Our scouts did not record enough scoring cycles for ${esc(t.name)} on day 1 to draw a field map or try it with alliance partners. Sunday's matches fill it in.</p>`));
     }
 
-    if (t.day1.length) out.push(card("06 · Day 1, match by match", `
+    if (t.day1.length) out.push(card(num("Day 1, match by match"), `
       <div class="table-wrap"><table><thead><tr><th>Match</th><th>Partner</th><th>Opponents</th><th class="r">Score</th><th class="r">You</th></tr></thead><tbody>
       ${t.day1.map((m) => `<tr><td>${m.label} <span class="res ${m.us > m.them ? "W" : m.us < m.them ? "L" : "T"}">${m.us > m.them ? "W" : m.us < m.them ? "L" : "T"}</span></td><td>${m.partner ? link(m.partner) : "–"}</td><td>${m.opp.map(link).join("<br>")}</td><td class="r">${m.us}–${m.them}</td><td class="r">${m.pts == null ? "–" : one(m.pts)}</td></tr>`).join("")}
       </tbody></table></div>
       <p class="note">Score is the official alliance score. You is your robot's scouted points in that match; a dash means we had no scout on you.</p>`));
 
-    if (t.day2.length) out.push(card("07 · Sunday's qualifications", `
+    if (t.day2.length) out.push(card(num("Sunday's qualifications"), `
       <h2>${t.day2.length} match${t.day2.length === 1 ? "" : "es"} to come.</h2>
       <div class="table-wrap"><table><thead><tr><th>Match</th><th>Partner</th><th class="r">Shared tiles</th><th>Opponents</th></tr></thead><tbody>
       ${t.day2.map((m) => `<tr><td>${m.label}<br><span class="mono">${m.time}</span></td><td>${m.partner ? link(m.partner) : "–"}</td><td class="r">${m.same == null ? "–" : `${pc(m.same)} → ${pc(m.fit)}`}</td><td>${m.opp.map(link).join("<br>")}</td></tr>`).join("")}
@@ -206,6 +241,8 @@
       s.push({ html: line(0, `<p class="s-kicker">Elbows out</p>`) + line(1, `<h2 class="s-head">You and <b>${esc(name(b.team))}</b> want the same tiles.</h2>`) + line(3, duo(t, by.get(b.team)), "map")
         + line(5, `<p class="s-text"><b data-count="${Math.round(b.fit * 100)}" data-whole="1">0</b>% of your tiles are theirs even after they make room.</p>`) });
     }
+    if (t.lebob) s.push({ html: line(0, `<p class="s-kicker">You and Lebob</p>`) + line(1, `<h2 class="s-head">${lebobHead(t.lebob)}</h2>`) + line(3, duo(t, by.get(US)), "map")
+      + line(5, `<p class="s-text">You share <b>${pc(t.lebob.same)}</b> of your tiles as played. Lebob can make room until it is <b data-count="${Math.round(t.lebob.fit * 100)}" data-whole="1">0</b>%.</p>`) });
     const m = t.day2[0];
     s.push({ html: line(0, `<p class="s-kicker">Sunday</p>`) + line(1, `<h2 class="s-head">${t.day2.length ? `<b>${t.day2.length}</b> qualification${t.day2.length === 1 ? "" : "s"} to come.` : "That was your day 1."}</h2>`)
       + (m ? line(3, `<p class="s-text">First up: ${m.label} at ${m.time}${m.partner ? ` with ${esc(name(m.partner))}` : ""}.</p>`) : "")

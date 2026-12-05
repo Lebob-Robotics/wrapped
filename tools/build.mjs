@@ -16,6 +16,15 @@ const d = JSON.parse(fs.readFileSync(src, "utf8"));
 
 const DAY1 = "2026-12-05";
 const FULL_LOAD = 4;
+// Every field tile by the game element it sits at, in the view the maps use: the team's own alliance on the left.
+// Column A is its alliance wall, row 1 the top of the map.
+const ZONES = {
+  "your LOADING ZONE": "A1 A2", "your alliance wall": "A3", "your wall FLOWER": "A4 A5", "your GARDEN": "A6 B6",
+  "the top FLOWER": "B1 C1", "the top wall": "D1", "the opposing GARDEN": "E1 F1", "the opposing wall FLOWER": "F2 F3",
+  "the opposing wall": "F4", "the opposing LOADING ZONE": "F5 F6", "the bottom FLOWER": "D6 E6", "the bottom wall": "C6",
+  "your HIVE": "B2 B3 B4 B5 C2 C3 C4 C5", "the opposing HIVE": "D2 D3 D4 D5 E2 E3 E4 E5",
+};
+const zoneOf = Object.fromEntries(Object.entries(ZONES).flatMap(([name, tiles]) => tiles.split(" ").map((t) => [t, name])));
 const r1 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10);
 const r2 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 100) / 100);
 const places = (values, best) => {
@@ -107,10 +116,10 @@ const TITLES = [
   ["cycle", "The Metronome", (t) => `A cycle every ${t.cycle} seconds, #${t.place.cycle} fastest at the event.`],
   ["acc", "The Sharpshooter", (t) => `${pc(t.acc)} of a full load scored each cycle, #${t.place.acc} at the event.`],
   ["auto", "The Early Bird", (t) => `${t.auto} points a match before TELEOP starts, #${t.place.auto} in AUTO.`],
-  ["neighbour", "The Good Neighbour", (t) => `Shares ${pc(t.avgSame)} of its squares with the average robot here. Easy to play beside.`],
-  ["squares", "The Explorer", (t) => `Scored from ${t.shots.length} different squares. Nobody knows where the next shot comes from.`],
-  ["roam", "The Forager", (t) => `Picked up in ${t.picks.length} of the field's 36 squares. If a piece is on the floor, it gets found.`],
-  ["home", "The Homebody", (t) => `${pc(t.shots[0][1])} of its TELEOP scoring came from ${t.shots[0][0]}. Found a spot, kept it.`],
+  ["neighbour", "The Good Neighbour", (t) => `Shares ${pc(t.avgSame)} of its tiles with the average robot here. Easy to play beside.`],
+  ["squares", "The Explorer", (t) => `Scored from ${t.shots.length} different tiles. Nobody knows where the next shot comes from.`],
+  ["roam", "The Forager", (t) => `Picked up on ${t.picks.length} of the field's 36 tiles. If a piece is on the floor, it gets found.`],
+  ["home", "The Homebody", (t) => `${pc(t.shots[0][1])} of its TELEOP scoring came from one tile at ${zoneOf[t.shots[0][0]]}. Found a spot, kept it.`],
   ["steady", "The Steady Hand", (t) => `Best and worst match ${t.spread} points apart across ${t.matches} scouted.`],
 ];
 base.forEach((t) => {
@@ -134,7 +143,7 @@ const strong = new Set(top((t) => t.pts, "high", Math.round(base.length / 3)));
 const highGame = [...playedGames].flatMap((g) => [{ label: g.label, teams: g.red, score: g.redScore }, { label: g.label, teams: g.blue, score: g.blueScore }]).sort((a, b) => b.score - a.score)[0];
 const event = {
   name: "Australia Championship", code: "AUCMP", season: "BIOBUZZ", day: "Saturday 5 December 2026", teams: base.length,
-  played: playedGames.length, total: games.length, reports: tab.reduce((s, t) => s + t.reports.length, 0), built: new Date().toISOString(),
+  played: playedGames.length, total: games.length, reports: tab.reduce((s, t) => s + t.reports.length, 0), built: fs.statSync(src).mtime.toISOString(),
   awards: {
     pts: top((t) => t.pts, "high")[0], cycle: top((t) => t.cycle, "low")[0], acc: top((t) => t.acc, "high")[0], auto: top((t) => t.auto, "high")[0],
     meshed: [...all].sort((p, q) => q.meshed - p.meshed)[0],
@@ -144,7 +153,7 @@ const event = {
   },
 };
 
-const out = { event, teams: base.sort((a, b) => a.n - b.n) };
+const out = { event, zones: zoneOf, teams: base.sort((a, b) => a.n - b.n) };
 fs.writeFileSync(path.join(here, "../site/data.js"), `window.WRAPPED = ${JSON.stringify(out)};\n`);
 console.log(`${base.length} teams, ${able.length} with a map and cycle time, ${pair.size} pairs, ${playedGames.length} of ${games.length} matches played`);
 console.log("titles:", Object.entries(base.reduce((m, t) => ({ ...m, [t.title.name]: (m[t.title.name] ?? 0) + 1 }), {})).map(([k, v]) => `${k} ${v}`).join(", "));

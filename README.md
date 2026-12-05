@@ -1,6 +1,6 @@
 # Day 1 Wrapped
 
-One page per team for day 1 of the 2026 FTC Australia Championship (AUCMP), from Lebob's scouting. Static files in
+A story and a page per team for day 1 of the 2026 FTC Australia Championship (AUCMP), from Lebob's scouting. Static files in
 `site/`, no build step. A team's page is `…/#<team number>`, for example `…/#29550`.
 
 ## Refresh the figures
@@ -24,8 +24,11 @@ Push to `main`. `.github/workflows/pages.yml` uploads `site/`. In the repository
 
 ## What the cards mean
 
-- Same squares: where two robots score from and pick up in TELEOP, each as shares adding to 100%, with the shares they
+- Same tiles: where two robots score from and pick up in TELEOP, each as shares adding to 100%, with the shares they
   have in common added up. Most in sync is the lowest figure, Elbows out the highest.
 - Lost to waiting: 200 simulated TELEOPs for the pair on their scouted cycle times. A model, not checked against results.
 - Titles: each team gets the one thing it placed highest at among the 42.
 - Four teams had too little scouted scoring for a map and get a shorter page.
+- Places on the field are named by game element (HIVE, LOADING ZONE, GARDEN, FLOWER), from the `ZONES` table in
+  `tools/build.mjs`, with each team's own alliance on the left of its map.
+- Opening a team plays its story once a browser session; Replay story on the page plays it again.

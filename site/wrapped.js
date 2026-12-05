@@ -1,59 +1,79 @@
 // Day 1 Wrapped: one page, a team picked by the address's hash (#29550). All figures come from data.js.
+// Opening a team plays its story first (one card at a time, tap to move on), then shows the whole page.
 (function () {
   const W = window.WRAPPED, app = document.getElementById("app");
   if (!W) { app.innerHTML = '<p class="note">The data did not load. Try again in a minute.</p>'; return; }
-  const E = W.event, teams = W.teams, by = new Map(teams.map((t) => [t.n, t]));
+  const E = W.event, Z = W.zones, teams = W.teams, by = new Map(teams.map((t) => [t.n, t]));
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pc = (x) => (x == null ? "–" : Math.round(x * 100) + "%");
   const one = (x) => (x == null ? "–" : (Math.round(x * 10) / 10).toFixed(1));
   const nth = (n) => (n == null ? "" : "#" + n);
   const name = (n) => (by.get(n) ? by.get(n).name : "Team " + n);
   const link = (n) => `<a class="team" href="#${n}"><span class="n">${n}</span>${esc(name(n))}</a>`;
-  const plain = (n) => `${n} ${esc(name(n))}`;
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-  // The field's grid as the strategy app draws it: six squares a side, columns A to F, rows 1 to 6 from the top, the
-  // team's own alliance on the left. Yellow squares are where it scored from in TELEOP, red dots where it picked up.
-  // `other` is a partner's team: squares both robots use for the same job get a white outline.
-  function field(t, other, label) {
+  // Tiles added up by the game element they sit at ("your HIVE", "the top FLOWER"), biggest share first.
+  function zones(list) {
+    const m = new Map();
+    list.forEach(([sq, sh, per]) => { const z = Z[sq] || "open floor", o = m.get(z) || [z, 0, 0]; o[1] += sh; o[2] += per; m.set(z, o); });
+    return [...m.values()].sort((a, b) => b[1] - a[1]);
+  }
+
+  // The field as the strategy app draws it: six tiles a side, the team's own alliance on the left, its own HIVE,
+  // LOADING ZONE and GARDEN outlined yellow. Yellow tiles are where it scored from in TELEOP, red dots where it picked
+  // up. `other` is a partner: tiles both robots use for the same job get a white outline. `small` drops the labels.
+  function field(t, other, label, small) {
     const cell = 40, at = (sq) => ({ x: (sq.charCodeAt(0) - 65) * cell, y: (Number(sq.slice(1)) - 1) * cell });
     const top = (w) => Math.max(0.0001, ...w.map((s) => s[1]));
     const sMax = top(t.shots), pMax = top(t.picks);
-    let g = "";
+    let g = "", k = 0;
     for (let i = 1; i < 6; i++) g += `<path class="line" d="M${i * cell} 0V240M0 ${i * cell}H240"/>`;
-    g += t.shots.map(([sq, sh, per]) => { const p = at(sq); return `<rect class="shot" x="${p.x + 1}" y="${p.y + 1}" width="38" height="38" rx="3" opacity="${(0.18 + 0.82 * sh / sMax).toFixed(2)}"><title>${sq}: ${per} scored a match (${pc(sh)} of its TELEOP scoring)</title></rect>`; }).join("");
+    g += t.shots.map(([sq, sh, per]) => { const p = at(sq); return `<rect class="shot" style="--k:${k++}" x="${p.x + 1}" y="${p.y + 1}" width="38" height="38" rx="3" opacity="${(0.18 + 0.82 * sh / sMax).toFixed(2)}"><title>Tile at ${Z[sq]}: ${per} scored a match (${pc(sh)} of its TELEOP scoring)</title></rect>`; }).join("");
     g += '<rect class="place own" x="1.5" y="42" width="22.5" height="38" rx="3"/><rect class="place" x="216" y="162" width="22.5" height="38" rx="3"/>'
       + '<rect class="place own" x="84" y="80" width="33" height="82" rx="6"/><rect class="place" x="123" y="80" width="33" height="82" rx="6"/>'
-      + '<text class="tag" x="100.5" y="121">HIVE</text><text class="tag" x="139.5" y="121">HIVE</text>';
-    g += t.picks.map(([sq, sh, per]) => { const p = at(sq); return `<circle class="pick" cx="${p.x + 20}" cy="${p.y + 20}" r="${(3 + 9 * Math.sqrt(sh / pMax)).toFixed(1)}"><title>${sq}: ${per} picked up a match (${pc(sh)} of its pick-ups)</title></circle>`; }).join("");
+      + '<rect class="place own fill" x="3" y="233" width="44" height="5.5" rx="2"/><rect class="place fill" x="193" y="1.5" width="44" height="5.5" rx="2"/>'
+      + '<circle class="flower" cx="81" cy="6" r="3.5"/><circle class="flower" cx="233" cy="80" r="3.5"/><circle class="flower" cx="7" cy="159" r="3.5"/><circle class="flower" cx="158" cy="234" r="3.5"/>';
+    g += t.picks.map(([sq, sh, per]) => { const p = at(sq); return `<circle class="pick" style="--k:${k++}" cx="${p.x + 20}" cy="${p.y + 20}" r="${(3 + 9 * Math.sqrt(sh / pMax)).toFixed(1)}"><title>Tile at ${Z[sq]}: ${per} picked up a match (${pc(sh)} of its pick-ups)</title></circle>`; }).join("");
+    if (!small) g += '<text class="tag" x="100.5" y="121">HIVE</text><text class="tag" x="139.5" y="121">HIVE</text>'
+      + '<text class="tag sm" x="13" y="58">LOAD</text><text class="tag sm" x="13" y="65">ZONE</text><text class="tag sm" x="227" y="178">LOAD</text><text class="tag sm" x="227" y="185">ZONE</text>'
+      + '<text class="tag sm" x="25" y="227">GARDEN</text><text class="tag sm" x="215" y="13">GARDEN</text>'
+      + '<text class="tag sm" x="81" y="15">FLOWER</text><text class="tag sm" x="216" y="80">FLOWER</text><text class="tag sm" x="24" y="159">FLOWER</text><text class="tag sm" x="158" y="225">FLOWER</text>';
     if (other) {
       const shared = (a, b) => { const o = new Map(b.map((s) => [s[0], s[1]])); return a.filter((s) => Math.min(s[1], o.get(s[0]) || 0) >= 0.04).map((s) => s[0]); };
       const both = new Set([...shared(t.shots, other.shots), ...shared(t.picks, other.picks)]);
-      g += [...both].map((sq) => { const p = at(sq); return `<rect class="both" x="${p.x + 2}" y="${p.y + 2}" width="36" height="36" rx="3"/>`; }).join("");
+      g += [...both].map((sq) => { const p = at(sq); return `<rect class="both" style="--k:${k++}" x="${p.x + 2}" y="${p.y + 2}" width="36" height="36" rx="3"/>`; }).join("");
     }
-    for (let i = 0; i < 6; i++) g += `<text class="ax" x="${i * cell + 6}" y="6">${String.fromCharCode(65 + i)}</text><text class="ax" x="234" y="${i * cell + 34}">${i + 1}</text>`;
     return `<svg class="field" viewBox="0 0 240 240" role="img" aria-label="${esc(label)}">${g}</svg>`;
   }
-  const mapWords = (t) => `Heatmap for ${t.n} ${t.name}: scores most from ${t.shots.slice(0, 3).map((s) => s[0]).join(", ")}; picks up most in ${t.picks.slice(0, 3).map((s) => s[0]).join(", ") || "no square we saw"}.`;
+  const mapWords = (t) => { const s = zones(t.shots), p = zones(t.picks); return `Field map for ${t.n} ${t.name}: scores most from ${s.slice(0, 2).map((x) => x[0]).join(" and ")}; picks up most at ${p.slice(0, 2).map((x) => x[0]).join(" and ") || "no tile we saw"}.`; };
+  const floorHead = (t) => { const s = zones(t.shots)[0]; return s[1] >= 0.5 ? `You set up shop at <b>${s[0]}</b>.` : `You scored from all over. <b>${cap(s[0])}</b> saw the most.`; };
+  const floorLine = (t) => {
+    const s = zones(t.shots), p = zones(t.picks)[0];
+    return `${pc(s[0][1])} of your TELEOP scoring came from the tiles at ${s[0][0]}${s[1] ? `, then ${s.slice(1, 3).map((x) => `${x[0]} (${pc(x[1])})`).join(" and ")}` : ""}. ${p ? `You collected most at ${p[0]}, and on ${t.picks.length} tile${t.picks.length === 1 ? "" : "s"} in all.` : ""}`;
+  };
 
   const tile = (k, v, sub) => `<div class="tile"><dt>${k}</dt><dd>${v}${sub ? `<small>${sub}</small>` : ""}</dd></div>`;
   const card = (label, body, cls) => `<section class="card${cls ? " " + cls : ""}"><p class="label">${label}</p>${body}</section>`;
+  const duo = (t, o) => `<div class="duo">
+      <figure>${field(t, o, mapWords(t), true)}<figcaption><span class="mono">${t.n}</span>${esc(t.name)}</figcaption></figure>
+      <figure>${field(o, t, mapWords(o), true)}<figcaption><span class="mono">${o.n}</span>${esc(o.name)}</figcaption></figure>
+    </div>`;
+  const syncWords = (t, a) => `You and ${a.team} share ${pc(a.same)} of your tiles, the least of any alliance we could run for you. Different pick-up spots, different shooting spots, nobody queueing.`;
+  const clashWords = (b) => `${pc(b.same)} of your tiles are also theirs, the most of any alliance. That is two robots with the same good idea. If you draw each other, sort out who takes which side in the queue.`;
 
   function pairCard(label, head, t, p, words, rest, restLabel) {
-    const o = by.get(p.team);
     return card(label, `
       <h2>${head}</h2>
       <p class="lead">${words}</p>
-      <div class="duo">
-        <figure>${field(t, o, mapWords(t))}<figcaption><span class="mono">${t.n}</span>${esc(t.name)}</figcaption></figure>
-        <figure>${field(o, t, mapWords(o))}<figcaption><span class="mono">${o.n}</span>${esc(o.name)}</figcaption></figure>
-      </div>
+      ${duo(t, by.get(p.team))}
       <ul class="key"><li class="shot">Scores from</li><li class="pick">Picks up</li><li class="both">Both robots use it</li></ul>
       <dl class="tiles">
-        ${tile("Same squares", pc(p.same), "0% never, 100% identical")}
+        ${tile("Same tiles", pc(p.same), "0% never, 100% identical")}
         ${tile("Lost to waiting", one(p.lost), "points a match, simulated")}
-        ${tile("Together", one(p.meshed), "points a match")}
+        ${tile("As an alliance", one(p.meshed), "points a match")}
       </dl>
-      ${rest.length ? `<p class="note">${restLabel}</p><ul class="rows">${rest.map((q) => `<li><span>${link(q.team)}</span><span class="v">${pc(q.same)} <small>same squares</small></span></li>`).join("")}</ul>` : ""}`);
+      ${rest.length ? `<p class="note">${restLabel}</p><ul class="rows">${rest.map((q) => `<li><span>${link(q.team)}</span><span class="v">${pc(q.same)} <small>same tiles</small></span></li>`).join("")}</ul>` : ""}`);
   }
 
   function teamPage(t) {
@@ -68,7 +88,8 @@
         ${tile("Rank", t.rank == null ? "–" : nth(t.rank), `of ${E.teams} overnight`)}
         ${tile("Record", rec, `${t.day1.length} qualification${t.day1.length === 1 ? "" : "s"} played`)}
         ${tile("Ranking points", t.rp == null ? "–" : t.rp, "official")}
-      </dl></section>`);
+      </dl>
+      <div><button class="btn" id="replay" type="button">▶ Replay story</button></div></section>`);
 
     if (t.pts != null) {
       const sum = Math.max(0.1, t.auto + t.tele + t.park);
@@ -86,66 +107,145 @@
     }
 
     if (t.can) {
-      const s = t.shots[0], p = t.picks[0];
-      out.push(card("02 · Your floor", `
-        <h2>${s[1] >= 0.5 ? `You called <b>${s[0]}</b> home.` : t.shots.length >= 6 ? `No fixed address. <b>${s[0]}</b> came closest.` : `<b>${s[0]}</b> is your corner.`}</h2>
-        <p class="lead">${pc(s[1])} of your TELEOP scoring came from ${s[0]}${t.shots[1] ? `, then ${t.shots.slice(1, 3).map((x) => `${x[0]} (${pc(x[1])})`).join(" and ")}` : ""}. ${p ? `You went shopping most in ${p[0]}, with ${t.picks.length} pick-up square${t.picks.length === 1 ? "" : "s"} in all.` : ""}</p>
+      out.push(card("02 · Your field", `
+        <h2>${floorHead(t)}</h2>
+        <p class="lead">${floorLine(t)}</p>
         ${field(t, null, mapWords(t))}
         <ul class="key"><li class="shot">Scores from (brighter is more)</li><li class="pick">Picks up (bigger is more)</li></ul>
-        <p class="note">Every match is turned so your alliance sits on the left. Tap or hover a square for its figures.</p>`));
-      out.push(card("03 · Your rhythm", `
+        <p class="note">Every match is turned so your alliance station is on the left, with your HIVE, LOADING ZONE and GARDEN outlined in yellow. Tap or hover a tile for its figures.</p>`));
+      out.push(card("03 · Your cycles", `
         <p class="big">${one(t.cycle)}<small>seconds a cycle · ${nth(t.place.cycle)} fastest</small></p>
         <dl class="tiles">
           ${tile("Cycles a match", one(t.perMatch))}
           ${tile("Load scored", pc(t.acc), `${nth(t.place.acc)} of ${teams.filter((x) => x.acc != null).length}`)}
-          ${tile("Scoring squares", t.shots.length, `${nth(t.place.squares)} most`)}
+          ${tile("Scoring tiles", t.shots.length, `${nth(t.place.squares)} most`)}
         </dl>
         <p class="note">A cycle runs from one shot, through collecting, to the next shot. Load scored is pieces in per cycle out of a full load of 4, so shooting before you are full lowers it too.</p>`));
 
       const a = t.sync[0], b = t.clash[0];
-      out.push(pairCard("04 · Most in sync", `Your maps fit best with <b>${esc(name(a.team))}</b>.`, t, a,
-        `You and ${a.team} share ${pc(a.same)} of your squares, the least of any pairing we could run for you. Different shops, different shooting spots, nobody queueing.`,
-        t.sync.slice(1), "Next best fits"));
-      out.push(pairCard("05 · Elbows out", `You and <b>${esc(name(b.team))}</b> want the same floor.`, t, b,
-        `${pc(b.same)} of your squares are also theirs, the most of any pairing. That is two robots with the same good idea. If you draw each other, agree who takes which side before the buzzer.`,
-        t.clash.slice(1), "Also close quarters"));
-      out.push(card("06 · Dream partners", `
+      out.push(pairCard("04 · Best alliance fit", `Your field maps fit best with <b>${esc(name(a.team))}</b>.`, t, a, syncWords(t, a), t.sync.slice(1), "Next best fits"));
+      out.push(pairCard("05 · Elbows out", `You and <b>${esc(name(b.team))}</b> want the same tiles.`, t, b, clashWords(b), t.clash.slice(1), "Also close quarters"));
+      out.push(card("06 · Dream alliance partners", `
         <h2>Add the points, subtract the traffic.</h2>
-        <ul class="rows">${t.dream.map((q) => `<li><span>${link(q.team)}<br><small>${pc(q.same)} same squares · ${one(q.lost)} lost to waiting</small></span><span class="v">${one(q.meshed)} <small>pts</small></span></li>`).join("")}</ul>
-        <p class="note">Your scouted points plus theirs, less what a simulated TELEOP says the pair loses by waiting for each other in a square. This list favours high scorers. The two cards above compare maps alone.</p>`));
+        <ul class="rows">${t.dream.map((q) => `<li><span>${link(q.team)}<br><small>${pc(q.same)} same tiles · ${one(q.lost)} lost to waiting</small></span><span class="v">${one(q.meshed)} <small>pts</small></span></li>`).join("")}</ul>
+        <p class="note">Your scouted points plus theirs, less what a simulated TELEOP says the alliance loses by waiting for each other on a tile. This list favours high scorers. The two cards above compare field maps alone.</p>`));
     } else {
-      out.push(card("02 · Your floor", `<h2>The map is still blank.</h2><p class="lead">Our scouts did not record enough scoring cycles for ${esc(t.name)} on day 1 to draw a heatmap or pair it with partners. Sunday's matches fill it in.</p>`));
+      out.push(card("02 · Your field", `<h2>The map is still blank.</h2><p class="lead">Our scouts did not record enough scoring cycles for ${esc(t.name)} on day 1 to draw a field map or try it with alliance partners. Sunday's matches fill it in.</p>`));
     }
 
     if (t.day1.length) out.push(card("07 · Day 1, match by match", `
-      <div class="table-wrap"><table><thead><tr><th>Match</th><th>With</th><th>Against</th><th class="r">Score</th><th class="r">You</th></tr></thead><tbody>
+      <div class="table-wrap"><table><thead><tr><th>Match</th><th>Partner</th><th>Opponents</th><th class="r">Score</th><th class="r">You</th></tr></thead><tbody>
       ${t.day1.map((m) => `<tr><td>${m.label} <span class="res ${m.us > m.them ? "W" : m.us < m.them ? "L" : "T"}">${m.us > m.them ? "W" : m.us < m.them ? "L" : "T"}</span></td><td>${m.partner ? link(m.partner) : "–"}</td><td>${m.opp.map(link).join("<br>")}</td><td class="r">${m.us}–${m.them}</td><td class="r">${m.pts == null ? "–" : one(m.pts)}</td></tr>`).join("")}
       </tbody></table></div>
       <p class="note">Score is the official alliance score. You is your robot's scouted points in that match; a dash means we had no scout on you.</p>`));
 
-    if (t.day2.length) out.push(card("08 · Sunday", `
+    if (t.day2.length) out.push(card("08 · Sunday's qualifications", `
       <h2>${t.day2.length} match${t.day2.length === 1 ? "" : "es"} to come.</h2>
-      <div class="table-wrap"><table><thead><tr><th>Match</th><th>With</th><th class="r">Same squares</th><th>Against</th></tr></thead><tbody>
+      <div class="table-wrap"><table><thead><tr><th>Match</th><th>Partner</th><th class="r">Same tiles</th><th>Opponents</th></tr></thead><tbody>
       ${t.day2.map((m) => `<tr><td>${m.label}<br><span class="mono">${m.time}</span></td><td>${m.partner ? link(m.partner) : "–"}</td><td class="r">${m.same == null ? "–" : pc(m.same)}</td><td>${m.opp.map(link).join("<br>")}</td></tr>`).join("")}
       </tbody></table></div>
-      <p class="note">Same squares is how much your map and your partner's overlap. A high figure is worth a chat in the queue about who goes where. Times are as scheduled, Sydney time.</p>`));
+      <p class="note">Same tiles is how much your field map and your partner's overlap. A high figure is worth a chat in the queue about who goes where. Times are as scheduled, Sydney time.</p>`));
 
     out.push(card("How to read this", `
       <p class="note">Everything here comes from Lebob's match scouting on Friday's practice and Saturday's qualifications: ${E.reports} reports across ${E.teams} teams, two to four matches a robot. That is a small sample, and a scout's tap is not a referee's count.</p>
-      <p class="note">Same squares compares where two robots score from and where they pick up in TELEOP: each map is turned into shares that add to 100%, and the shares the two have in common are added up. Lost to waiting comes from a simulation that plays 200 TELEOPs for the pair with their scouted cycle times. It is a model. It has not been checked against results, robots only block each other inside a square, and AUTO is left out.</p>`));
+      <p class="note">Same tiles compares where two robots score from and where they pick up in TELEOP: each field map is turned into shares that add to 100%, and the shares the two have in common are added up. Lost to waiting comes from a simulation that plays 200 TELEOPs for the alliance with their scouted cycle times. It is a model. It has not been checked against results, robots only block each other on a tile, and AUTO is left out.</p>`));
 
     out.push(`<nav class="nav" aria-label="Teams"><a class="btn" href="#${prev.n}">← ${prev.n}</a><a class="btn" href="#">All teams</a><button class="btn go" id="share" type="button">Copy link</button><a class="btn" href="#${next.n}">${next.n} →</a></nav>`);
     return out.join("");
   }
 
+  // The story: a few full-screen cards, each one fact. `yellow` cards are black on brand yellow. A number written
+  // as <b data-count="66.7"> counts up when its card comes on.
+  function slides(t) {
+    const s = [];
+    const line = (i, html, cls) => `<div class="in ${cls || ""}" style="--i:${i}">${html}</div>`;
+    s.push({ html: line(0, `<p class="s-num">${t.n}</p>`) + line(1, `<h2 class="s-huge">${esc(t.name)}</h2>`) + line(3, `<p class="s-text">Day 1 at the ${esc(E.name)} is done. Here is how it looked from the stands.</p>`) });
+    s.push({ yellow: true, html: line(0, `<p class="s-kicker">On day 1 you were</p>`) + line(2, `<h2 class="s-huge">${esc(t.title.name)}</h2>`) + line(4, `<p class="s-text">${esc(t.title.line)}</p>`) });
+    if (t.pts != null) {
+      const sum = Math.max(0.1, t.auto + t.tele + t.park);
+      s.push({ html: line(0, `<p class="s-kicker">Your robot scored</p>`) + line(1, `<p class="s-count"><b data-count="${t.pts}">0.0</b></p><p class="s-text">points a match, ${nth(t.place.pts)} of ${E.teams} on our sheets</p>`)
+        + line(4, `<div class="split grow"><i class="a" style="flex:${t.auto / sum}"></i><i class="t" style="flex:${t.tele / sum}"></i><i class="p" style="flex:${t.park / sum}"></i></div><ul class="key"><li class="a">AUTO <b>${one(t.auto)}</b></li><li class="t">TELEOP <b>${one(t.tele)}</b></li><li class="p">Parking <b>${one(t.park)}</b></li></ul>`) });
+    }
+    if (t.can) {
+      const a = t.sync[0], b = t.clash[0];
+      s.push({ html: line(0, `<p class="s-kicker">Your field</p>`) + line(1, `<h2 class="s-head">${floorHead(t)}</h2>`) + line(2, field(t, null, mapWords(t)), "map") });
+      s.push({ html: line(0, `<p class="s-kicker">Your cycles</p>`) + line(1, `<p class="s-count"><b data-count="${t.cycle}">0.0</b></p><p class="s-text">seconds from shot to shot, ${nth(t.place.cycle)} fastest here</p>`)
+        + line(4, `<p class="s-text">${one(t.perMatch)} cycles a match, ${pc(t.acc)} of a full load scored each time.</p>`) });
+      s.push({ html: line(0, `<p class="s-kicker">Best alliance fit</p>`) + line(1, `<h2 class="s-head">Your field maps fit best with <b>${esc(name(a.team))}</b>.</h2>`) + line(3, duo(t, by.get(a.team)), "map")
+        + line(5, `<p class="s-text">Only <b data-count="${Math.round(a.same * 100)}" data-whole="1">0</b>% of your tiles are shared.</p>`) });
+      s.push({ html: line(0, `<p class="s-kicker">Elbows out</p>`) + line(1, `<h2 class="s-head">You and <b>${esc(name(b.team))}</b> want the same tiles.</h2>`) + line(3, duo(t, by.get(b.team)), "map")
+        + line(5, `<p class="s-text"><b data-count="${Math.round(b.same * 100)}" data-whole="1">0</b>% of your tiles are also theirs.</p>`) });
+      const d = t.dream[0];
+      s.push({ yellow: true, html: line(0, `<p class="s-kicker">Dream alliance partner</p>`) + line(2, `<h2 class="s-huge">${esc(name(d.team))}</h2>`) + line(4, `<p class="s-text"><b data-count="${d.meshed}">0.0</b> points a match together, after traffic.</p>`) });
+    }
+    const m = t.day2[0];
+    s.push({ html: line(0, `<p class="s-kicker">Sunday</p>`) + line(1, `<h2 class="s-head">${t.day2.length ? `<b>${t.day2.length}</b> qualification${t.day2.length === 1 ? "" : "s"} to come.` : "That was your day 1."}</h2>`)
+      + (m ? line(3, `<p class="s-text">First up: ${m.label} at ${m.time}${m.partner ? ` with ${esc(name(m.partner))}` : ""}.</p>`) : "")
+      + line(5, `<p><button class="btn go" data-done type="button">See the full wrap</button></p>`) });
+    return s;
+  }
+
+  let story = null;
+  function closeStory() {
+    if (!story) return;
+    document.removeEventListener("keydown", story.key);
+    story.el.remove(); story = null;
+    document.body.classList.remove("in-story");
+    app.focus({ preventScroll: true });
+  }
+  function playStory(t) {
+    closeStory();
+    const all = slides(t), el = document.createElement("div");
+    el.className = "story"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", `${t.name}: day 1 story`);
+    el.innerHTML = `<div class="s-bars">${all.map(() => "<i><b></b></i>").join("")}</div>
+      <button class="s-skip" type="button" data-done>Skip</button>
+      <div class="s-stage" aria-live="polite"></div>
+      <p class="s-hint">Tap to continue</p>`;
+    document.body.appendChild(el); document.body.classList.add("in-story");
+    const stage = el.querySelector(".s-stage"), bars = [...el.querySelectorAll(".s-bars i")];
+    let at = -1;
+    const go = (n) => {
+      if (n >= all.length) return closeStory();
+      at = Math.max(0, n);
+      el.classList.toggle("yellow", !!all[at].yellow);
+      bars.forEach((b, i) => { b.className = i < at ? "done" : i === at ? "on" : ""; });
+      stage.innerHTML = `<div class="slide">${all[at].html}</div>`;
+      stage.querySelectorAll("[data-count]").forEach((b) => {
+        const to = Number(b.dataset.count), fmt = (x) => (b.dataset.whole ? String(Math.round(x)) : x.toFixed(1));
+        if (still) { b.textContent = fmt(to); return; }
+        const delay = 250 + 120 * Number(getComputedStyle(b.closest(".in")).getPropertyValue("--i") || 0), t0 = performance.now() + delay;
+        const step = (now) => { if (!b.isConnected) return; const p = Math.min(1, Math.max(0, (now - t0) / 900)); b.textContent = fmt(to * (1 - Math.pow(1 - p, 3))); if (p < 1) setTimeout(() => step(performance.now()), 16); };
+        setTimeout(() => step(performance.now()), delay);
+      });
+    };
+    // The bar of the card on screen fills, then the story moves on by itself (not on the last card, or with motion off).
+    el.addEventListener("animationend", (e) => { if (e.target.parentNode && e.target.parentNode.classList.contains("on") && e.target.closest(".s-bars") && at < all.length - 1) go(at + 1); });
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-done]")) return closeStory();
+      if (e.target.closest("a")) return;
+      go(e.clientX < window.innerWidth * 0.3 ? at - 1 : at + 1);
+    });
+    const key = (e) => {
+      if (e.key === "Escape") closeStory();
+      else if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") { if (e.target.closest && e.target.closest("button")) return; e.preventDefault(); go(at + 1); }
+      else if (e.key === "ArrowLeft") go(at - 1);
+    };
+    document.addEventListener("keydown", key);
+    story = { el, key };
+    go(Math.min(all.length, Number((location.search.match(/[?&]card=([0-9]+)/) || [])[1]) || 1) - 1);
+    el.querySelector(".s-skip").focus({ preventScroll: true });
+  }
+  const seen = (n) => { try { return sessionStorage.getItem("wrapped:" + n) === "1"; } catch { return false; } };
+  const markSeen = (n) => { try { sessionStorage.setItem("wrapped:" + n, "1"); } catch { /* private mode: the story plays again */ } };
+
   function home() {
     const A = E.awards, t = (n) => by.get(n);
     const award = (k, n, v) => `<li><span><small>${k}</small><br>${link(n)}</span><span class="v">${v}</span></li>`;
-    const duo = (k, p, v) => `<li><span><small>${k}</small><br>${link(p.a)} and ${link(p.b)}</span><span class="v">${v}</span></li>`;
+    const two = (k, p, v) => `<li><span><small>${k}</small><br>${link(p.a)} and ${link(p.b)}</span><span class="v">${v}</span></li>`;
     return `<section class="card hero">
         <p class="num">${esc(E.code)} · ${esc(E.day)}</p>
         <h1>Day 1 Wrapped</h1>
-        <p class="lead">${E.played} of ${E.total} qualifications are done at the ${esc(E.name)}. Our scouts filed ${E.reports} reports on ${E.teams} robots. Here is what each team's day looked like from the stands, and whose maps fit together.</p>
+        <p class="lead">${E.played} of ${E.total} qualifications are done at the ${esc(E.name)}. Our scouts filed ${E.reports} reports on ${E.teams} robots. Here is what each team's day looked like from the stands, and which alliances fit together.</p>
       </section>
       ${card("Find your team", `
         <input class="search" id="q" type="search" placeholder="Team number or name" aria-label="Find a team by number or name" autocomplete="off">
@@ -157,15 +257,16 @@
           ${award("Fastest cycle", A.cycle, one(t(A.cycle).cycle) + " s")}
           ${award("Fullest loads", A.acc, pc(t(A.acc).acc))}
           ${award("Biggest AUTO", A.auto, one(t(A.auto).auto))}
-          ${duo("Strongest pair on paper", A.meshed, one(A.meshed.meshed) + " pts")}
-          ${duo("Top-third robots that stay out of each other's way", A.sync, pc(A.sync.same) + " same")}
-          ${duo("Two robots, one floor plan", A.clash, pc(A.clash.same) + " same")}
+          ${two("Strongest alliance on paper", A.meshed, one(A.meshed.meshed) + " pts")}
+          ${two("Top-third robots that stay off each other's tiles", A.sync, pc(A.sync.same) + " same")}
+          ${two("Two robots, one game plan", A.clash, pc(A.clash.same) + " same")}
           <li><span><small>Highest alliance score, ${A.high.label}</small><br>${A.high.teams.map(link).join(" and ")}</span><span class="v">${A.high.score}</span></li>
         </ul>
         <p class="note">Points, cycles and AUTO are each robot's own figures from our scouting. The alliance score is official.</p>`)}`;
   }
 
   function show() {
+    closeStory();
     const t = by.get(Number(location.hash.replace(/\D/g, "")));
     app.innerHTML = t ? teamPage(t) : home();
     document.title = (t ? `${t.n} ${t.name} · Day 1 Wrapped` : "Day 1 Wrapped · Australia Championship") + " · Lebob";
@@ -181,8 +282,11 @@
     if (share) share.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(location.href); share.textContent = "Link copied"; } catch { share.textContent = location.href; }
     });
+    const replay = document.getElementById("replay");
+    if (replay) replay.addEventListener("click", () => playStory(t));
+    if (t && !seen(t.n) && !/[?&]nostory\b/.test(location.search)) { markSeen(t.n); playStory(t); }
   }
-  document.getElementById("built").textContent = `${E.code} · data as of ${new Date(E.built).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })}`;
+  document.getElementById("built").textContent = `${E.code} · data as of ${new Date(E.built).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" })} Sydney time`;
   window.addEventListener("hashchange", show);
   show();
 })();

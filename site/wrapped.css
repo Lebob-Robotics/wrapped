@@ -76,8 +76,11 @@ h1, h2, h3, p, dl, dd, ol, ul { margin: 0; padding: 0; }
 .field .line { stroke: #3d4046; stroke-width: 1; fill: none; }
 .field .place { fill: none; stroke: #6b6d73; stroke-width: 1.5; }
 .field .place.own { stroke: var(--accent); }
+.field .place.fill { fill: #6b6d73; stroke: none; }
+.field .place.own.fill { fill: var(--accent); }
+.field .flower { fill: #2b2d31; stroke: #d6d7d1; stroke-width: 1.5; }
+.field .tag.sm { font-size: 5px; fill: #d6d7d1; stroke: #2b2d31; stroke-width: 2; paint-order: stroke; }
 .field .tag { font: 500 7px var(--font-mono); fill: #9a9ca3; text-anchor: middle; dominant-baseline: central; }
-.field .ax { font: 500 6.5px var(--font-mono); fill: #d6d7d1; stroke: #1a1b1e; stroke-width: 2; paint-order: stroke; text-anchor: middle; dominant-baseline: central; }
 .field .shot { fill: var(--accent); }
 .field .pick { fill: var(--red); stroke: #1a1b1e; stroke-width: 1; }
 .field .both { fill: none; stroke: #fff; stroke-width: 2; }
@@ -128,4 +131,47 @@ td.r, th.r { text-align: right; }
   .card { animation: rise .35s ease-out both; }
   .card:nth-child(2) { animation-delay: .04s; } .card:nth-child(3) { animation-delay: .08s; } .card:nth-child(4) { animation-delay: .12s; }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+}
+
+/* The story: full-screen cards, one fact each, played when a team is opened. Tap the right to go on, the left to go
+   back. A yellow card is black on brand yellow. */
+body.in-story { overflow: hidden; }
+.story { position: fixed; inset: 0; z-index: 10; background: var(--bg); color: var(--fg-dark); display: grid; grid-template-rows: auto 1fr auto; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.story.yellow { background: var(--accent); color: #000; }
+.s-bars { display: flex; gap: 4px; padding: 12px 16px 0; width: min(100%, 34rem); margin-inline: auto; }
+.s-bars i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.s-bars b { display: block; height: 100%; width: 0; background: var(--accent); }
+.s-bars .done b { width: 100%; }
+.story.yellow .s-bars i { background: rgba(0, 0, 0, .2); }
+.story.yellow .s-bars b { background: #000; }
+.s-skip { position: absolute; top: 28px; right: max(16px, calc(50% - 17rem + 16px)); padding: .35rem .7rem; font: 500 .75rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: inherit; background: none; border: 1px solid currentColor; border-radius: var(--radius); cursor: pointer; opacity: .8; }
+.story.yellow :focus-visible { outline-color: #000; }
+.s-stage { display: grid; align-items: center; width: min(100%, 34rem); margin-inline: auto; padding: 3rem 1.5rem 1rem; min-height: 0; overflow: hidden; }
+.slide { display: grid; gap: 1.1rem; }
+.s-num { font: 500 1.125rem var(--font-mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+.s-kicker { font: 500 .8125rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
+.story.yellow .s-kicker { color: #000; }
+.s-huge { font-size: clamp(2.75rem, 13vw, 4.5rem); line-height: 1; letter-spacing: -.03em; font-weight: 700; overflow-wrap: anywhere; }
+.s-head { font-size: clamp(1.75rem, 7.5vw, 2.5rem); line-height: 1.12; letter-spacing: -.02em; font-weight: 700; }
+.s-head b, .s-text b { color: var(--accent); font-weight: 700; }
+.story.yellow .s-text b { color: #000; }
+.s-count { font-size: clamp(5rem, 28vw, 9rem); font-weight: 700; line-height: .95; letter-spacing: -.04em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.s-text { font-size: 1.1875rem; line-height: 1.45; max-width: 30ch; }
+.s-text b { font-variant-numeric: tabular-nums; }
+.story .field { max-width: min(100%, 46vh); }
+.story .duo .field { max-width: min(100%, 30vh); }
+.story .key { font-size: .9375rem; }
+.s-hint { text-align: center; padding: 0 0 max(18px, env(safe-area-inset-bottom)); font: 500 .6875rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; opacity: .55; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .s-bars .on b { animation: fill 6.5s linear forwards; }
+  .story .in { animation: come .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(120ms * var(--i, 0) + 80ms); }
+  .story .in.map { animation-name: fade; }
+  .story .field .shot, .story .field .pick, .story .field .both { animation: pop .4s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(500ms + 28ms * var(--k, 0)); transform-box: fill-box; transform-origin: center; }
+  .story .split.grow { animation: grow .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: .7s; transform-origin: left; }
+  @keyframes fill { to { width: 100%; } }
+  @keyframes come { from { opacity: 0; transform: translateY(22px); } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.3); } }
+  @keyframes grow { from { transform: scaleX(0); } }
 }

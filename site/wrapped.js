@@ -108,24 +108,30 @@
     t[job].forEach(([sq, sh]) => { const both = Math.min(sh, theirs.get(sq) || 0); if (both >= 0.03 && (!far || sq >= "D")) m.set(Z[sq], (m.get(Z[sq]) || 0) + both); });
     return [...m].sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => x[0]);
   }
+  // Why the figure is what it is, in a sentence or two, for the card and the story card.
+  const lebobWhy = (l) => (l.away <= 0.005
+    ? "Lebob plays on the opposing alliance's half of the field, so your alliance's side stays clear for your cycles. On day 1's maps the two of you would not meet at all."
+    : "Lebob plays on the opposing alliance's half of the field, so your alliance's side stays clear for your cycles.");
   function lebobWords(t) {
     const l = t.lebob, us = by.get(US), L = E.lebob, score = sharedAt(t, us, "shots", true), collect = sharedAt(t, us, "picks", true);
     const where = [score.length && `scoring from ${score.join(" and ")}`, collect.length && `collecting at ${collect.join(" and ")}`].filter(Boolean).join(", and ");
     const game = t.day2.find((m) => m.partner === US);
-    return `Lebob's plan as a partner is to play on the opposing alliance's half of the field and leave your alliance's half to you. It already works over there: ${pc(L.awayShots)} of its day 1 scoring and ${pc(L.awayPicks)} of its collecting came from the opposing half. `
-      + `You did ${pc(l.shotsHome)} of your scoring and ${pc(l.picksHome)} of your collecting on your own half. `
-      + `As you both played on day 1 you share ${pc(l.same)} of your tiles. With Lebob on the opposing half only, that is ${pc(l.away)} (${pc(l.shotsAway)} scoring, ${pc(l.picksAway)} collecting)${where ? `, and what is left is ${where}` : ""}.`
-      + `${game ? ` You play together in ${game.label} at ${game.time} on Sunday.` : ""}`;
+    const lead = `${lebobWhy(l)}${l.same - l.away >= 0.03 ? ` Had you both played your day 1 games side by side, you would share ${pc(l.same)} of your tiles. With Lebob across the field it is ${pc(l.away)}.` : ""}`;
+    const more = `On day 1 you did ${pc(l.shotsHome)} of your scoring and ${pc(l.picksHome)} of your collecting on your own half. Lebob did ${pc(L.awayShots)} of its scoring and ${pc(L.awayPicks)} of its collecting on the opposing half, so this is a game it already plays. `
+      + `${l.away > 0.005 && where ? `What is left to sort out between you: ${where}. ` : ""}`
+      + `${game ? `You play together in ${game.label} at ${game.time} on Sunday.` : ""}`;
+    return `<p class="lead">${lead}</p><p class="more">${more}</p>`;
   }
   function lebobCard(label, t) {
     const l = t.lebob, us = by.get(US);
     return card(label, `
+      <p class="big">${pc(l.away)}<small>of your tiles shared with Lebob as your partner</small></p>
       <h2>${lebobHead(l)}</h2>
-      <p class="lead">${lebobWords(t)}</p>
+      ${lebobWords(t)}
       ${duo(t, us)}
       <dl class="tiles four">
-        ${tile("Same tiles", pc(l.same), "as played on day 1")}
-        ${tile("Lebob on the opposing half", pc(l.away), "of your tiles still shared")}
+        ${tile("Lebob on the opposing half", pc(l.away), "of your tiles shared")}
+        ${tile("Both as played", pc(l.same), "of your tiles shared on day 1's maps")}
         ${tile("Lost to waiting", one(l.lost), "points a match, simulated as played")}
         ${tile("As an alliance", one(l.meshed), "points a match")}
       </dl>
@@ -245,8 +251,10 @@
       s.push({ html: line(0, `<p class="s-kicker">Elbows out</p>`) + line(1, `<h2 class="s-head">You and <b>${esc(name(b.team))}</b> want the same tiles.</h2>`) + line(3, duo(t, by.get(b.team)), "map")
         + line(5, `<p class="s-text"><b data-count="${Math.round(b.fit * 100)}" data-whole="1">0</b>% of your tiles are theirs even after they make room.</p>`) });
     }
-    if (t.lebob) s.push({ html: line(0, `<p class="s-kicker">You and Lebob</p>`) + line(1, `<h2 class="s-head">${lebobHead(t.lebob)}</h2>`) + line(3, duo(t, by.get(US)), "map")
-      + line(5, `<p class="s-text">You share <b>${pc(t.lebob.same)}</b> of your tiles as played. With Lebob on the opposing half it is <b data-count="${Math.round(t.lebob.away * 100)}" data-whole="1">0</b>%.</p>`) });
+    if (t.lebob) s.push({ yellow: true, html: line(0, `<p class="s-kicker">You and Lebob as an alliance</p>`)
+      + line(1, `<p class="s-count"><b data-count="${Math.round(t.lebob.away * 100)}" data-whole="1">0</b>%</p><p class="s-text">of your tiles shared. That is all.</p>`)
+      + line(4, `<p class="s-text">${lebobWhy(t.lebob)}</p>`)
+      + line(6, `<p class="s-text">Both playing as you did on day 1, it would be <b>${pc(t.lebob.same)}</b>.</p>`) });
     const m = t.day2[0];
     s.push({ html: line(0, `<p class="s-kicker">Sunday</p>`) + line(1, `<h2 class="s-head">${t.day2.length ? `<b>${t.day2.length}</b> qualification${t.day2.length === 1 ? "" : "s"} to come.` : "That was your day 1."}</h2>`)
       + (m ? line(3, `<p class="s-text">First up: ${m.label} at ${m.time}${m.partner ? ` with ${esc(name(m.partner))}` : ""}.</p>`) : "")

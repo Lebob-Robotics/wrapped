@@ -121,8 +121,8 @@ able.forEach((a, i) => able.slice(i + 1).forEach((b) => {
   const m = mesh(robots.get(a), robots.get(b));
   if (m.same != null && m.lost != null) pair.set(key(a, b), { same: r2(m.same), fit: r2(Math.min(roomFor(robots.get(a), robots.get(b)), roomFor(robots.get(b), robots.get(a)))), lost: m.lost, meshed: m.meshed, combined: m.combined });
 }));
-// On a team's own page `fit` is what is left after the partner makes room for it; a pair's `fit` (Sunday's table, the
-// honours) is the lower of the two ways round.
+// On a team's own page `fit` is what is left after the partner makes room for it; a pair's `fit` (Sunday's table) is
+// the lower of the two ways round.
 const withTeam = (a) => able.filter((b) => b !== a && pair.has(key(a, b))).map((b) => ({ team: b, ...pair.get(key(a, b)), fit: r2(roomFor(robots.get(a), robots.get(b))) }));
 
 // Only robots in the top half on scouted points are recommended as a fit: a map that stays out of the way is no use
@@ -186,27 +186,15 @@ base.forEach((t) => {
 });
 
 // Event-wide.
-const all = [...pair].map(([k, v]) => { const [a, b] = k.split("-").map(Number); return { a, b, ...v }; });
-const top = (f, best, n = 1) => [...base].filter((t) => f(t) != null).sort((p, q) => (best === "low" ? f(p) - f(q) : f(q) - f(p))).slice(0, n).map((t) => t.n);
-const strong = new Set(top((t) => t.pts, "high", Math.round(base.length / 3)));
-const highGame = [...playedGames].flatMap((g) => [{ label: g.label, teams: g.red, score: g.redScore }, { label: g.label, teams: g.blue, score: g.blueScore }]).sort((a, b) => b.score - a.score)[0];
 const event = {
   name: "Australia Championship", code: "AUCMP", season: "BIOBUZZ", day: "Saturday 5 December 2026", teams: base.length,
   worth: WORTH, played: playedGames.length, total: games.length, reports: tab.reduce((s, t) => s + t.reports.length, 0), built: fs.statSync(src).mtime.toISOString(),
-  awards: {
-    pts: top((t) => t.pts, "high")[0], cycle: top((t) => t.cycle, "low")[0], acc: top((t) => t.acc, "high")[0], auto: top((t) => t.auto, "high")[0],
-    meshed: [...all].sort((p, q) => q.meshed - p.meshed)[0],
-    sync: [...all].filter((p) => strong.has(p.a) && strong.has(p.b)).sort((p, q) => p.fit - q.fit || q.combined - p.combined)[0],
-    clash: [...all].sort((p, q) => q.fit - p.fit || q.same - p.same)[0],
-    high: highGame,
-  },
 };
 
 const out = { event, zones: zoneOf, teams: base.sort((a, b) => a.n - b.n) };
 fs.writeFileSync(path.join(here, "../site/data.js"), `window.WRAPPED = ${JSON.stringify(out)};\n`);
 console.log(`${base.length} teams, ${able.length} with a map and cycle time, ${pair.size} pairs, ${playedGames.length} of ${games.length} matches played`);
 console.log("titles:", Object.entries(base.reduce((m, t) => ({ ...m, [t.title.name]: (m[t.title.name] ?? 0) + 1 }), {})).map(([k, v]) => `${k} ${v}`).join(", "));
-console.log("awards:", JSON.stringify(event.awards));
 const us = by.get(29550); console.log(JSON.stringify({ ...us, shots: us.shots.slice(0, 3), picks: us.picks.slice(0, 3) }, null, 1).slice(0, 2500));
 
 const fits = [...pair.values()].map((p) => p.fit).sort((a, b) => a - b);

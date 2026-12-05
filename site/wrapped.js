@@ -335,9 +335,6 @@
   const markSeen = (n) => { try { sessionStorage.setItem("wrapped:" + n, "1"); } catch { /* private mode: the story plays again */ } };
 
   function home() {
-    const A = E.awards, t = (n) => by.get(n);
-    const award = (k, n, v) => `<li><span><small>${k}</small><br>${link(n)}</span><span class="v">${v}</span></li>`;
-    const two = (k, p, v) => `<li><span><small>${k}</small><br>${link(p.a)} and ${link(p.b)}</span><span class="v">${v}</span></li>`;
     return `<section class="card hero">
         <p class="num">${esc(E.code)} · ${esc(E.day)}</p>
         <h1>Day 1 Wrapped</h1>
@@ -346,19 +343,7 @@
       ${card("Find your team", `
         <input class="search" id="q" type="search" placeholder="Team number or name" aria-label="Find a team by number or name" autocomplete="off">
         <ul class="teams" id="list">${teams.map((x) => `<li data-k="${x.n} ${esc(x.name.toLowerCase())}"><a href="#${x.n}"><span class="n">${x.n}</span>${esc(x.name)}<span class="who">${esc(x.title.name)}</span></a></li>`).join("")}</ul>
-        <p class="note" id="none" hidden>No team matches that.</p>`)}
-      ${card("Day 1 honours", `
-        <ul class="rows">
-          ${award("Most points a match", A.pts, one(t(A.pts).pts))}
-          ${award("Fastest cycle", A.cycle, one(t(A.cycle).cycle) + " s")}
-          ${award("Fullest loads", A.acc, pc(t(A.acc).acc))}
-          ${award("Biggest AUTO", A.auto, one(t(A.auto).auto))}
-          ${two("Strongest alliance on paper", A.meshed, one(A.meshed.meshed) + " pts")}
-          ${two("Top-third robots that can stay off each other's tiles", A.sync, pc(A.sync.fit) + " shared")}
-          ${two("Two robots, one game plan", A.clash, pc(A.clash.fit) + " shared")}
-          <li><span><small>Highest alliance score, ${A.high.label}</small><br>${A.high.teams.map(link).join(" and ")}</span><span class="v">${A.high.score}</span></li>
-        </ul>
-        <p class="note">Points, cycles and AUTO are each robot's own figures from our scouting. The alliance score is official.</p>`)}`;
+        <p class="note" id="none" hidden>No team matches that.</p>`)}`;
   }
 
   function show() {

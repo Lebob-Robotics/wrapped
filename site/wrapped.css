@@ -188,3 +188,12 @@ body.in-story { overflow: hidden; }
 /* Music on or off, beside Skip. */
 .s-sound { position: absolute; top: 28px; left: max(16px, calc(50% - 17rem + 16px)); padding: .35rem .7rem; font: 500 .75rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: inherit; background: none; border: 1px solid currentColor; border-radius: var(--radius); cursor: pointer; opacity: .8; }
 .s-sound[aria-pressed="false"] { opacity: .5; }
+
+/* The fun bits. */
+.tiles.fun { grid-template-columns: 1fr 1fr; }
+.tiles.fun .tile small { margin-top: .25rem; line-height: 1.4; }
+.s-fun { display: flex; align-items: baseline; gap: .6rem; margin-top: .75rem; }
+.s-fun b { font-size: clamp(2.5rem, 12vw, 3.75rem); font-weight: 700; line-height: 1; letter-spacing: -.03em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.s-fun span { font: 500 .8125rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; }
+.s-text.sm { font-size: 1rem; margin-top: .25rem; }
+@media (max-width: 420px) { .tiles.fun { grid-template-columns: 1fr; } }

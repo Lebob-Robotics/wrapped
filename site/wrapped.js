@@ -218,6 +218,8 @@
       out.push(card(num("Your field"), `<h2>The map is still blank.</h2><p class="lead">Our scouts did not record enough scoring cycles for ${esc(t.name)} on day 1 to draw a field map or try it with alliance partners. Sunday's matches fill it in.</p>`));
     }
 
+    { const f = funBits(t); if (f.length >= 2) out.push(funCard(num("The fun bits"), f)); }
+
     if (t.day1.length) out.push(card(num("Day 1, match by match"), `
       <div class="table-wrap"><table><thead><tr><th>Match</th><th>Partner</th><th>Opponents</th><th class="r">Score</th><th class="r">You</th></tr></thead><tbody>
       ${t.day1.map((m) => `<tr><td>${m.label} <span class="res ${m.us > m.them ? "W" : m.us < m.them ? "L" : "T"}">${m.us > m.them ? "W" : m.us < m.them ? "L" : "T"}</span></td><td>${m.partner ? link(m.partner) : "–"}</td><td>${m.opp.map(link).join("<br>")}</td><td class="r">${m.us}–${m.them}</td><td class="r">${m.pts == null ? "–" : one(m.pts)}</td></tr>`).join("")}
@@ -239,6 +241,25 @@
     out.push(`<nav class="nav" aria-label="Teams"><a class="btn" href="#${prev.n}">← ${prev.n}</a><a class="btn" href="#">All teams</a><button class="btn go" id="share" type="button">Copy link</button><a class="btn" href="#${next.n}">${next.n} →</a></nav>`);
     return out.join("");
   }
+
+  // The fun bits: small true things from the same sheets, each [label, figure, line]. Only the ones we have data for.
+  const SONG = 190; // seconds of The Days, the track under the story
+  function funBits(t) {
+    const f = [];
+    if (t.can) {
+      const used = new Set([...t.shots, ...t.picks].map((x) => x[0])).size;
+      f.push(["Tiles visited", `${used} of 36`, used >= 24 ? "You have seen most of the field. Send a postcard from the rest." : used <= 10 ? "You know what you like." : "The other tiles will have to wait for Sunday."]);
+      if (t.cycle) f.push(["Cycles in one song", String(Math.floor(SONG / t.cycle)), `The track under your story runs 3 minutes 10. At ${one(t.cycle)} seconds a cycle, that is how many you would fit in.`]);
+      if (t.perMatch && t.acc) f.push(["Game pieces a match", String(Math.round(t.perMatch * t.acc * 4)), "Scored, by our scouts' count. The field reset crew counted them too."]);
+      const fav = t.shots[0];
+      if (fav) f.push(["Favourite tile", `${one(fav[2])} a match`, `Scored from one tile at ${Z[fav[0]]}. The carpet there knows your wheels.`]);
+      if (t.twin) f.push(["Field twin", `${t.twin.team}`, `${esc(name(t.twin.team))} drew the map most like yours: ${pc(t.twin.same)} the same. Great minds, same tiles.`]);
+    }
+    if (t.spread != null) f.push(["Best to quietest match", `${one(t.spread)} points`, t.spread <= 15 ? "You could set a watch by it." : t.spread >= 60 ? "Never a dull match." : "Some matches were louder than others."]);
+    return f;
+  }
+  const funCard = (label, f) => card(label, `<h2>Things nobody asked us to count.</h2>
+      <dl class="tiles fun">${f.map(([k, v, line]) => `<div class="tile"><dt>${k}</dt><dd>${v}<small>${line}</small></dd></div>`).join("")}</dl>`);
 
   // The story: a few full-screen cards, each one fact. `yellow` cards are black on brand yellow. A number written
   // as <b data-count="66.7"> counts up when its card comes on.
@@ -266,6 +287,8 @@
       + line(1, `<p class="s-count"><b data-count="${100 - Math.round(t.lebob.away * 100)}" data-whole="1">0</b>%</p><p class="s-text">of your tiles to yourself. Side by side as on day 1, only <b>${pc(1 - t.lebob.same)}</b>.</p>`)
       + line(3, plan(t, by.get(US)), "map")
       + line(5, `<p class="s-text">${lebobWhy(t.lebob)}</p>`) });
+    { const f = funBits(t).filter((x) => x[0] !== "Favourite tile" && x[0] !== "Best to quietest match").slice(0, 3);
+      if (f.length >= 2) s.push({ html: line(0, `<p class="s-kicker">Things nobody asked us to count</p>`) + f.map(([k, v, text], i) => line(2 + i * 4, `<p class="s-fun"><b>${v}</b><span>${k.toLowerCase()}</span></p><p class="s-text sm">${text}</p>`)).join("") }); }
     const m = t.day2[0];
     s.push({ html: line(0, `<p class="s-kicker">Sunday</p>`) + line(1, `<h2 class="s-head">${t.day2.length ? `<b>${t.day2.length}</b> qualification${t.day2.length === 1 ? "" : "s"} to come.` : "That was your day 1."}</h2>`)
       + (m ? line(3, `<p class="s-text">First up: ${m.label} at ${m.time}${m.partner ? ` with ${esc(name(m.partner))}` : ""}.</p>`) : "")

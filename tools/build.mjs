@@ -141,6 +141,9 @@ base.forEach((t) => {
   t.sync = sync.slice(0, 3); t.clash = clash.slice(0, 3);
   t.dream = [...ps].sort((p, q) => q.meshed - p.meshed).slice(0, 3);
   t.avgSame = r2(ps.reduce((s, p) => s + p.same, 0) / ps.length);
+  // Field twin: the robot whose day 1 map is most like this one, as played.
+  const twin = [...ps].sort((p, q) => q.same - p.same)[0];
+  t.twin = twin ? { team: twin.team, same: twin.same } : null;
 });
 
 // Places among the 42.

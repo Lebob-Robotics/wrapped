@@ -300,7 +300,19 @@
     };
     // The bar of the card on screen fills, then the story moves on by itself (not on the last card, or with motion off).
     el.addEventListener("animationend", (e) => { if (e.target.parentNode && e.target.parentNode.classList.contains("on") && e.target.closest(".s-bars") && at < all.length - 1) go(at + 1); });
+    // Press and hold stops the card where it is; letting go carries on, and does not count as a tap.
+    const hint = el.querySelector(".s-hint");
+    let held = false, holding = 0;
+    const letGo = () => { clearTimeout(holding); if (el.classList.contains("paused")) { el.classList.remove("paused"); hint.textContent = "Tap to continue"; } };
+    el.addEventListener("pointerdown", (e) => {
+      held = false; clearTimeout(holding);
+      if (e.target.closest("button, a")) return;
+      holding = setTimeout(() => { held = true; el.classList.add("paused"); hint.textContent = "Paused"; }, 220);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((k) => el.addEventListener(k, letGo));
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
     el.addEventListener("click", (e) => {
+      if (held) { held = false; return; }
       if (e.target.closest("[data-done]")) return closeStory();
       if (e.target.closest("[data-sound]")) return music.toggle(e.target.closest("[data-sound]"));
       music.start();

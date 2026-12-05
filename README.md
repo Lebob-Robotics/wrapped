@@ -26,9 +26,11 @@ Push to `main`. `.github/workflows/pages.yml` uploads `site/`. In the repository
 
 - Same tiles: where two robots score from and pick up in TELEOP, each as shares adding to 100%, with the shares they
   have in common added up. 
-- After making room: the team plays as it did; the partner may lean up to twice as hard (`LEAN` in `tools/build.mjs`) on
-  tiles it already used and moves to the tiles the team uses least. Best alliance fit is the partner that leaves the
-  least overlap, Elbows out the most. A robot that works many tiles gets recommended more.
+- After making room: the team plays as it did; the partner may move up to a third of each job (`MOVE` in
+  `tools/build.mjs`) off the tiles the team wants, only onto tiles it already used, leaning up to twice as hard (`LEAN`)
+  on each. Best alliance fit is the partner that leaves the least overlap, from top-half scorers scouted at least
+  twice (`SEEN`); overlaps in the same 5-point band (`BAND`) are level and the stronger robot wins. Elbows out is the
+  most overlap, from everyone.
 - Lost to waiting: 200 simulated TELEOPs for the pair on their scouted cycle times. A model, not checked against results.
 - Titles: each team gets the one thing it placed highest at among the 42.
 - Four teams had too little scouted scoring for a map and get a shorter page.

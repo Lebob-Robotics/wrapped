@@ -104,8 +104,8 @@
       <figure>${field(t, mapWords(t), true, "mid")}<figcaption><span class="mono">${t.n}</span>${esc(t.name)}, as you played</figcaption></figure>
       <figure>${field(o, `Field map for ${o.n} ${o.name} on the opposing half only, with your alliance's half left empty.`, true, "far")}<figcaption><span class="mono">${o.n}</span>${esc(o.name)}, opposing half</figcaption></figure>
     </div>${mapKey}`;
-  const syncWords = (t, a) => `As you both played on day 1, you and ${a.team} share ${pc(a.same)} of your tiles. They work enough other tiles to cut that to ${pc(a.fit)} without learning anything new, the lowest of any robot in the top half on points.`;
-  const clashWords = (b) => `${pc(b.same)} of your tiles are also theirs as played, and ${pc(b.fit)} still are after they make all the room they can, the most of any partner. That is two robots with the same good idea. If you draw each other, sort out who takes which side in the queue.`;
+  const syncWords = (t, a) => `As you both played on day 1, you and ${a.team} share ${pc(a.same)} of your tiles. If they move a third of their game onto other tiles they already use, that comes down to ${pc(a.fit)}, level with the lowest of any robot in the top half on points.`;
+  const clashWords = (b) => `${pc(b.same)} of your tiles are also theirs as played, and ${pc(b.fit)} still are after they move a third of their game out of your way, the most of any partner. That is two robots with the same good idea. If you draw each other, sort out who takes which side in the queue.`;
 
   // A team with Lebob (29550) as its partner: what our scouting says about the two maps, for the team's own page.
   const US = 29550;
@@ -156,7 +156,7 @@
       ${duo(t, by.get(p.team))}
       <dl class="tiles four">
         ${tile("Same tiles", pc(p.same), "as played on day 1")}
-        ${tile("After making room", pc(p.fit), "they shift to tiles they already use")}
+        ${tile("After making room", pc(p.fit), "they move up to a third of their game")}
         ${tile("Lost to waiting", one(p.lost), "points a match, simulated")}
         ${tile("As an alliance", one(p.meshed), "points a match")}
       </dl>
@@ -234,7 +234,7 @@
     out.push(card("How to read this", `
       <p class="note">Everything here comes from Lebob's match scouting on Friday's practice and Saturday's qualifications: ${E.reports} reports across ${E.teams} teams, two to four matches a robot. That is a small sample, and a scout's tap is not a referee's count.</p>
       <p class="note">Same tiles compares where two robots score from and where they pick up in TELEOP: each field map is turned into shares that add to 100%, and the shares the two have in common are added up. The field maps are smoothed between tiles: scouts tap a tile, and the map fills in the floor between neighbouring tiles from the tiles around it. Lost to waiting comes from a simulation that plays 200 TELEOPs for the alliance with their scouted cycle times. It is a model. It has not been checked against results, robots only block each other on a tile, and AUTO is left out.</p>
-      <p class="note">After making room asks what a partner could do about the overlap. You play as you did. The partner may lean up to twice as hard on any tile it already used on day 1, never on a new one, and moves its scoring and collecting to the tiles you use least. A robot that works many tiles can make room for more teams, so it is recommended more often. Best alliance fit is the partner that leaves the least overlap this way, picked only from robots in the top half on scouted points (${one(E.worth)} a match or more). Elbows out is the one that leaves the most, from every robot. Doubling is our assumption.</p>`));
+      <p class="note">After making room asks what a partner could do about the overlap. You play as you did. The partner may move up to a third of its scoring and a third of its collecting off the tiles you want, and only onto tiles it already used on day 1, leaning up to twice as hard on each. So a robot whose main tiles are your main tiles stays a clash, and a robot that works many tiles can step aside for more teams. Best alliance fit is the partner that leaves the least overlap this way, picked only from robots in the top half on scouted points (${one(E.worth)} a match or more) that we scouted at least twice. Overlaps within 5 points of each other count as level, since two or three matches cannot tell them apart, and the stronger robot wins. Elbows out is the one that leaves the most, from every robot. The third and the doubling are our assumptions.</p>`));
 
     out.push(`<nav class="nav" aria-label="Teams"><a class="btn" href="#${prev.n}">← ${prev.n}</a><a class="btn" href="#">All teams</a><button class="btn go" id="share" type="button">Copy link</button><a class="btn" href="#${next.n}">${next.n} →</a></nav>`);
     return out.join("");

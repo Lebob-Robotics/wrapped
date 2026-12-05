@@ -78,21 +78,31 @@ const base = tab.map((t) => {
 const by = new Map(base.map((t) => [t.n, t]));
 
 // How much of a team's tiles a partner still shares once the partner makes room for it. The team plays as it did on
-// day 1. The partner may lean up to LEAN times as hard on any tile it already used (never on a tile it has not used),
-// and puts its work on the tiles the team uses least. A robot that works many tiles has more places to go, so it can
-// make room for more teams. Scoring tiles and pick-up tiles are worked out apart and averaged, as Same tiles is.
-const LEAN = 2;
+// day 1. The partner changes its game only so far: it may move at most MOVE of its work in a job off the tiles the
+// team wants, and only onto tiles it already used on day 1, leaning up to LEAN times as hard on each. So a robot
+// whose main tiles are the team's main tiles stays a clash however many spare tiles it has, and a robot that works
+// many tiles in earnest can still step aside. Scoring tiles and pick-up tiles are worked out apart and averaged, as
+// Same tiles is.
+const LEAN = 2, MOVE = 1 / 3;
 const shares = (w) => { const total = w.reduce((x, [, v]) => x + v, 0); return new Map(w.map(([sq, v]) => [sq, v / total])); };
 const overlap = (a, b) => [...a].reduce((x, [sq, v]) => x + Math.min(v, b.get(sq) ?? 0), 0);
 function makeRoom(mine, theirs) {
-  const out = new Map();
-  let left = 1;
-  // Least contested first; among equals, the tile it already uses most.
-  for (const [sq, v] of [...mine].sort((p, q) => (theirs.get(p[0]) ?? 0) - (theirs.get(q[0]) ?? 0) || q[1] - p[1])) {
-    const take = Math.min(left, v * LEAN);
-    if (take > 0) out.set(sq, take);
-    left -= take;
-    if (left <= 1e-9) break;
+  const out = new Map(mine);
+  // Room to take more work without adding overlap: tiles where the mover already does at least as much as the team.
+  let free = [...mine].reduce((x, [sq, v]) => x + (v >= (theirs.get(sq) ?? 0) ? v * (LEAN - 1) : 0), 0), budget = MOVE, moved = 0;
+  // Give up the shared tiles that cost it least: most overlap removed for each share of its game moved.
+  const shared = [...mine].filter(([sq]) => theirs.get(sq) > 0).map(([sq, v]) => ({ sq, v, t: theirs.get(sq) })).sort((p, q) => Math.min(1, q.t / q.v) - Math.min(1, p.t / p.v));
+  for (const { sq, v, t } of shared) {
+    const room = v >= t ? free - v * (LEAN - 1) : free;   // a tile it leaves cannot also take the work
+    const take = Math.min(v, budget, room - moved);
+    if (take <= 1e-9 || take <= v - t) continue;           // moving this little off the tile would change nothing
+    out.set(sq, v - take); moved += take; budget -= take; if (v >= t) free = room;
+    if (budget <= 1e-9) break;
+  }
+  // Put the moved work on the tiles the team uses least.
+  let left = moved;
+  for (const [sq, v] of [...mine].filter(([sq, v]) => out.get(sq) === v && v >= (theirs.get(sq) ?? 0)).sort((p, q) => (theirs.get(p[0]) ?? 0) - (theirs.get(q[0]) ?? 0) || q[1] - p[1])) {
+    const add = Math.min(left, v * (LEAN - 1)); out.set(sq, v + add); left -= add; if (left <= 1e-9) break;
   }
   return out;
 }
@@ -118,13 +128,15 @@ const withTeam = (a) => able.filter((b) => b !== a && pair.has(key(a, b))).map((
 // Only robots in the top half on scouted points are recommended as a fit: a map that stays out of the way is no use
 // on a robot that scores little. Elbows out still looks at everyone.
 const scored = base.map((t) => t.pts).filter((v) => v != null).sort((a, b) => b - a);
-const WORTH = scored[Math.ceil(scored.length / 2) - 1];
+const WORTH = scored[Math.ceil(scored.length / 2) - 1], BAND = 0.05, SEEN = 2;
 base.forEach((t) => {
   if (!t.can) return;
   const ps = withTeam(t.n);
-  // Best fit: the partner that leaves the least overlap once it makes room, then the least overlap as played, then
-  // the stronger partner. Elbows out is the other end.
-  const sync = ps.filter((p) => by.get(p.team).pts >= WORTH).sort((p, q) => p.fit - q.fit || p.same - q.same || by.get(q.team).pts - by.get(p.team).pts);
+  // Best fit: the partner that leaves the least overlap once it makes room. Two matches of scouting cannot tell 12%
+  // from 14%, so overlaps in the same band of BAND count as level and the stronger robot wins. A partner we scouted
+  // in fewer than SEEN matches has too thin a map to recommend. Elbows out is the other end.
+  const band = (v) => Math.round(v / BAND);
+  const sync = ps.filter((p) => by.get(p.team).pts >= WORTH && by.get(p.team).matches >= SEEN).sort((p, q) => band(p.fit) - band(q.fit) || by.get(q.team).pts - by.get(p.team).pts || p.fit - q.fit);
   const clash = [...ps].sort((p, q) => q.fit - p.fit || q.same - p.same || q.lost - p.lost);
   t.sync = sync.slice(0, 3); t.clash = clash.slice(0, 3);
   t.dream = [...ps].sort((p, q) => q.meshed - p.meshed).slice(0, 3);

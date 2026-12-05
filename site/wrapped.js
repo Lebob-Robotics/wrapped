@@ -277,16 +277,43 @@
   function closeStory() {
     if (!story) return;
     document.removeEventListener("keydown", story.key);
-    story.el.remove(); story = null;
+    story.el.remove(); story = null; music.stop();
     document.body.classList.remove("in-story");
     app.focus({ preventScroll: true });
   }
+  // Music under the story. Browsers only let sound start after a tap or key press, so if the story opened by itself
+  // the track starts on the first one. The choice to turn it off lasts for the visit.
+  const music = {
+    el: null, btn: null, fade: 0,
+    off: () => { try { return sessionStorage.getItem("wrapped-music") === "off"; } catch (e) { return false; } },
+    label() { if (this.btn) { const on = !this.off(); this.btn.textContent = on ? "Music on" : "Music off"; this.btn.setAttribute("aria-pressed", String(on)); } },
+    start(btn) {
+      if (btn) this.btn = btn;
+      this.label();
+      if (this.off() || !story) return;
+      if (!this.el) { this.el = new Audio("audio/the-days.m4a"); this.el.loop = true; this.el.preload = "auto"; }
+      clearInterval(this.fade); this.el.volume = 0.6;
+      if (this.el.paused) { const p = this.el.play(); if (p && p.catch) p.catch(() => {}); }
+    },
+    toggle(btn) {
+      try { sessionStorage.setItem("wrapped-music", this.off() ? "on" : "off"); } catch (e) {}
+      this.btn = btn;
+      if (this.off()) { this.label(); if (this.el) this.el.pause(); } else this.start();
+    },
+    stop() {
+      const a = this.el; this.btn = null;
+      if (!a || a.paused) return;
+      clearInterval(this.fade);
+      this.fade = setInterval(() => { if (a.volume > 0.06) a.volume -= 0.05; else { clearInterval(this.fade); a.pause(); a.currentTime = 0; } }, 40);
+    },
+  };
   function playStory(t) {
     closeStory();
     const all = slides(t), el = document.createElement("div");
     el.className = "story"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", `${t.name}: day 1 story`);
     el.innerHTML = `<div class="s-bars">${all.map(() => "<i><b></b></i>").join("")}</div>
       <button class="s-skip" type="button" data-done>Skip</button>
+      <button class="s-sound" type="button" data-sound aria-pressed="true">Music on</button>
       <div class="s-stage" aria-live="polite"></div>
       <p class="s-hint">Tap to continue</p>`;
     document.body.appendChild(el); document.body.classList.add("in-story");
@@ -310,16 +337,20 @@
     el.addEventListener("animationend", (e) => { if (e.target.parentNode && e.target.parentNode.classList.contains("on") && e.target.closest(".s-bars") && at < all.length - 1) go(at + 1); });
     el.addEventListener("click", (e) => {
       if (e.target.closest("[data-done]")) return closeStory();
+      if (e.target.closest("[data-sound]")) return music.toggle(e.target.closest("[data-sound]"));
+      music.start();
       if (e.target.closest("a")) return;
       go(e.clientX < window.innerWidth * 0.3 ? at - 1 : at + 1);
     });
     const key = (e) => {
+      music.start();
       if (e.key === "Escape") closeStory();
       else if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") { if (e.target.closest && e.target.closest("button")) return; e.preventDefault(); go(at + 1); }
       else if (e.key === "ArrowLeft") go(at - 1);
     };
     document.addEventListener("keydown", key);
     story = { el, key };
+    music.start(el.querySelector("[data-sound]"));
     go(Math.min(all.length, Number((location.search.match(/[?&]card=([0-9]+)/) || [])[1]) || 1) - 1);
     el.querySelector(".s-skip").focus({ preventScroll: true });
   }

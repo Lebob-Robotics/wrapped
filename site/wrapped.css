@@ -184,3 +184,7 @@ body.in-story { overflow: hidden; }
 .field .tag.yours { font-size: 10px; font-weight: 600; fill: var(--accent); }
 .story.yellow .duo figcaption, .story.yellow .duo figcaption .mono, .story.yellow .key { color: #000; }
 .story.yellow .key .shot::before { box-shadow: 0 0 0 1.5px #000; }
+
+/* Music on or off, beside Skip. */
+.s-sound { position: absolute; top: 28px; left: max(16px, calc(50% - 17rem + 16px)); padding: .35rem .7rem; font: 500 .75rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: inherit; background: none; border: 1px solid currentColor; border-radius: var(--radius); cursor: pointer; opacity: .8; }
+.s-sound[aria-pressed="false"] { opacity: .5; }

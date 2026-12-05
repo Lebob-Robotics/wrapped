@@ -77,22 +77,51 @@ const base = tab.map((t) => {
 });
 const by = new Map(base.map((t) => [t.n, t]));
 
+// How much of a team's tiles a partner still shares once the partner makes room for it. The team plays as it did on
+// day 1. The partner may lean up to LEAN times as hard on any tile it already used (never on a tile it has not used),
+// and puts its work on the tiles the team uses least. A robot that works many tiles has more places to go, so it can
+// make room for more teams. Scoring tiles and pick-up tiles are worked out apart and averaged, as Same tiles is.
+const LEAN = 2;
+const shares = (w) => { const total = w.reduce((x, [, v]) => x + v, 0); return new Map(w.map(([sq, v]) => [sq, v / total])); };
+const overlap = (a, b) => [...a].reduce((x, [sq, v]) => x + Math.min(v, b.get(sq) ?? 0), 0);
+function makeRoom(mine, theirs) {
+  const out = new Map();
+  let left = 1;
+  // Least contested first; among equals, the tile it already uses most.
+  for (const [sq, v] of [...mine].sort((p, q) => (theirs.get(p[0]) ?? 0) - (theirs.get(q[0]) ?? 0) || q[1] - p[1])) {
+    const take = Math.min(left, v * LEAN);
+    if (take > 0) out.set(sq, take);
+    left -= take;
+    if (left <= 1e-9) break;
+  }
+  return out;
+}
+// `mover` makes room for `team`.
+function roomFor(team, mover) {
+  const parts = [["shots", "shots"], ["pickups", "pickups"]].filter(([k]) => team[k].length && mover[k].length)
+    .map(([k]) => { const T = shares(team[k]); return overlap(T, makeRoom(shares(mover[k]), T)); });
+  return parts.length ? parts.reduce((x, v) => x + v, 0) / parts.length : null;
+}
+
 // Every pair that can be simulated.
 const pair = new Map();
 const key = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 const able = base.filter((t) => t.can).map((t) => t.n);
 able.forEach((a, i) => able.slice(i + 1).forEach((b) => {
   const m = mesh(robots.get(a), robots.get(b));
-  if (m.same != null && m.lost != null) pair.set(key(a, b), { same: r2(m.same), lost: m.lost, meshed: m.meshed, combined: m.combined });
+  if (m.same != null && m.lost != null) pair.set(key(a, b), { same: r2(m.same), fit: r2(Math.min(roomFor(robots.get(a), robots.get(b)), roomFor(robots.get(b), robots.get(a)))), lost: m.lost, meshed: m.meshed, combined: m.combined });
 }));
-const withTeam = (a) => able.filter((b) => b !== a && pair.has(key(a, b))).map((b) => ({ team: b, ...pair.get(key(a, b)) }));
+// On a team's own page `fit` is what is left after the partner makes room for it; a pair's `fit` (Sunday's table, the
+// honours) is the lower of the two ways round.
+const withTeam = (a) => able.filter((b) => b !== a && pair.has(key(a, b))).map((b) => ({ team: b, ...pair.get(key(a, b)), fit: r2(roomFor(robots.get(a), robots.get(b))) }));
 
 base.forEach((t) => {
   if (!t.can) return;
   const ps = withTeam(t.n);
-  // Most in sync: the least shared floor, then the fewest points lost, then the stronger partner.
-  const sync = [...ps].sort((p, q) => p.same - q.same || p.lost - q.lost || by.get(q.team).pts - by.get(p.team).pts);
-  const clash = [...ps].sort((p, q) => q.same - p.same || q.lost - p.lost);
+  // Best fit: the partner that leaves the least overlap once it makes room, then the least overlap as played, then
+  // the stronger partner. Elbows out is the other end.
+  const sync = [...ps].sort((p, q) => p.fit - q.fit || p.same - q.same || by.get(q.team).pts - by.get(p.team).pts);
+  const clash = [...ps].sort((p, q) => q.fit - p.fit || q.same - p.same || q.lost - p.lost);
   t.sync = sync.slice(0, 3); t.clash = clash.slice(0, 3);
   t.dream = [...ps].sort((p, q) => q.meshed - p.meshed).slice(0, 3);
   t.avgSame = r2(ps.reduce((s, p) => s + p.same, 0) / ps.length);
@@ -132,7 +161,7 @@ base.forEach((t) => {
   t.day2 = games.filter((g) => g.redScore == null && (g.red.includes(t.n) || g.blue.includes(t.n))).map((g) => {
     const red = g.red.includes(t.n), partner = (red ? g.red : g.blue).find((x) => x !== t.n) ?? null;
     const p = partner != null ? pair.get(key(t.n, partner)) : undefined;
-    return { label: g.label, time: g.time.slice(11), partner, opp: red ? g.blue : g.red, same: p?.same ?? null, lost: p?.lost ?? null };
+    return { label: g.label, time: g.time.slice(11), partner, opp: red ? g.blue : g.red, same: p?.same ?? null, fit: p?.fit ?? null, lost: p?.lost ?? null };
   });
 });
 
@@ -147,8 +176,8 @@ const event = {
   awards: {
     pts: top((t) => t.pts, "high")[0], cycle: top((t) => t.cycle, "low")[0], acc: top((t) => t.acc, "high")[0], auto: top((t) => t.auto, "high")[0],
     meshed: [...all].sort((p, q) => q.meshed - p.meshed)[0],
-    sync: [...all].filter((p) => strong.has(p.a) && strong.has(p.b)).sort((p, q) => p.same - q.same || p.lost - q.lost)[0],
-    clash: [...all].sort((p, q) => q.same - p.same)[0],
+    sync: [...all].filter((p) => strong.has(p.a) && strong.has(p.b)).sort((p, q) => p.fit - q.fit || q.combined - p.combined)[0],
+    clash: [...all].sort((p, q) => q.fit - p.fit || q.same - p.same)[0],
     high: highGame,
   },
 };
@@ -159,3 +188,8 @@ console.log(`${base.length} teams, ${able.length} with a map and cycle time, ${p
 console.log("titles:", Object.entries(base.reduce((m, t) => ({ ...m, [t.title.name]: (m[t.title.name] ?? 0) + 1 }), {})).map(([k, v]) => `${k} ${v}`).join(", "));
 console.log("awards:", JSON.stringify(event.awards));
 const us = by.get(29550); console.log(JSON.stringify({ ...us, shots: us.shots.slice(0, 3), picks: us.picks.slice(0, 3) }, null, 1).slice(0, 2500));
+
+const fits = [...pair.values()].map((p) => p.fit).sort((a, b) => a - b);
+console.log("fit quantiles", [0, .1, .25, .5, .75, .9, 1].map((q) => fits[Math.floor(q * (fits.length - 1))]).join(" "), "zeros", fits.filter((v) => v === 0).length);
+for (const k of ["sync", "clash"]) { const hit = base.filter((t) => t[k]?.some((p) => p.team === 29550)); console.log(k, "lists with 29550:", hit.length, "| first:", hit.filter((t) => t[k][0].team === 29550).length, hit.map((t) => t.n + "#" + (1 + t[k].findIndex((p) => p.team === 29550))).join(" ")); }
+console.log("29550 sync", JSON.stringify(by.get(29550).sync), "clash", JSON.stringify(by.get(29550).clash));

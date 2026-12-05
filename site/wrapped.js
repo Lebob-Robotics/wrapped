@@ -59,8 +59,8 @@
       <figure>${field(t, o, mapWords(t), true)}<figcaption><span class="mono">${t.n}</span>${esc(t.name)}</figcaption></figure>
       <figure>${field(o, t, mapWords(o), true)}<figcaption><span class="mono">${o.n}</span>${esc(o.name)}</figcaption></figure>
     </div>`;
-  const syncWords = (t, a) => `You and ${a.team} share ${pc(a.same)} of your tiles, the least of any alliance we could run for you. Different pick-up spots, different shooting spots, nobody queueing.`;
-  const clashWords = (b) => `${pc(b.same)} of your tiles are also theirs, the most of any alliance. That is two robots with the same good idea. If you draw each other, sort out who takes which side in the queue.`;
+  const syncWords = (t, a) => `As you both played on day 1, you and ${a.team} share ${pc(a.same)} of your tiles. They work enough other tiles to cut that to ${pc(a.fit)} without learning anything new, the lowest of any partner we could run for you.`;
+  const clashWords = (b) => `${pc(b.same)} of your tiles are also theirs as played, and ${pc(b.fit)} still are after they make all the room they can, the most of any partner. That is two robots with the same good idea. If you draw each other, sort out who takes which side in the queue.`;
 
   function pairCard(label, head, t, p, words, rest, restLabel) {
     return card(label, `
@@ -68,12 +68,13 @@
       <p class="lead">${words}</p>
       ${duo(t, by.get(p.team))}
       <ul class="key"><li class="shot">Scores from</li><li class="pick">Picks up</li><li class="both">Both robots use it</li></ul>
-      <dl class="tiles">
-        ${tile("Same tiles", pc(p.same), "0% never, 100% identical")}
+      <dl class="tiles four">
+        ${tile("Same tiles", pc(p.same), "as played on day 1")}
+        ${tile("After making room", pc(p.fit), "they shift to tiles they already use")}
         ${tile("Lost to waiting", one(p.lost), "points a match, simulated")}
         ${tile("As an alliance", one(p.meshed), "points a match")}
       </dl>
-      ${rest.length ? `<p class="note">${restLabel}</p><ul class="rows">${rest.map((q) => `<li><span>${link(q.team)}</span><span class="v">${pc(q.same)} <small>same tiles</small></span></li>`).join("")}</ul>` : ""}`);
+      ${rest.length ? `<p class="note">${restLabel}</p><ul class="rows">${rest.map((q) => `<li><span>${link(q.team)}</span><span class="v">${pc(q.fit)} <small>after making room</small></span></li>`).join("")}</ul>` : ""}`);
   }
 
   function teamPage(t) {
@@ -141,14 +142,15 @@
 
     if (t.day2.length) out.push(card("08 · Sunday's qualifications", `
       <h2>${t.day2.length} match${t.day2.length === 1 ? "" : "es"} to come.</h2>
-      <div class="table-wrap"><table><thead><tr><th>Match</th><th>Partner</th><th class="r">Same tiles</th><th>Opponents</th></tr></thead><tbody>
-      ${t.day2.map((m) => `<tr><td>${m.label}<br><span class="mono">${m.time}</span></td><td>${m.partner ? link(m.partner) : "–"}</td><td class="r">${m.same == null ? "–" : pc(m.same)}</td><td>${m.opp.map(link).join("<br>")}</td></tr>`).join("")}
+      <div class="table-wrap"><table><thead><tr><th>Match</th><th>Partner</th><th class="r">Shared tiles</th><th>Opponents</th></tr></thead><tbody>
+      ${t.day2.map((m) => `<tr><td>${m.label}<br><span class="mono">${m.time}</span></td><td>${m.partner ? link(m.partner) : "–"}</td><td class="r">${m.same == null ? "–" : `${pc(m.same)} → ${pc(m.fit)}`}</td><td>${m.opp.map(link).join("<br>")}</td></tr>`).join("")}
       </tbody></table></div>
-      <p class="note">Same tiles is how much your field map and your partner's overlap. A high figure is worth a chat in the queue about who goes where. Times are as scheduled, Sydney time.</p>`));
+      <p class="note">Shared tiles is how much your field map and your partner's overlap as played, then what is left if the more flexible of you makes room. A big gap between the two is worth a chat in the queue about who goes where. Times are as scheduled, Sydney time.</p>`));
 
     out.push(card("How to read this", `
       <p class="note">Everything here comes from Lebob's match scouting on Friday's practice and Saturday's qualifications: ${E.reports} reports across ${E.teams} teams, two to four matches a robot. That is a small sample, and a scout's tap is not a referee's count.</p>
-      <p class="note">Same tiles compares where two robots score from and where they pick up in TELEOP: each field map is turned into shares that add to 100%, and the shares the two have in common are added up. Lost to waiting comes from a simulation that plays 200 TELEOPs for the alliance with their scouted cycle times. It is a model. It has not been checked against results, robots only block each other on a tile, and AUTO is left out.</p>`));
+      <p class="note">Same tiles compares where two robots score from and where they pick up in TELEOP: each field map is turned into shares that add to 100%, and the shares the two have in common are added up. Lost to waiting comes from a simulation that plays 200 TELEOPs for the alliance with their scouted cycle times. It is a model. It has not been checked against results, robots only block each other on a tile, and AUTO is left out.</p>
+      <p class="note">After making room asks what a partner could do about the overlap. You play as you did. The partner may lean up to twice as hard on any tile it already used on day 1, never on a new one, and moves its scoring and collecting to the tiles you use least. A robot that works many tiles can make room for more teams, so it is recommended more often. Best alliance fit is the partner that leaves the least overlap this way, and Elbows out the one that leaves the most. Doubling is our assumption.</p>`));
 
     out.push(`<nav class="nav" aria-label="Teams"><a class="btn" href="#${prev.n}">← ${prev.n}</a><a class="btn" href="#">All teams</a><button class="btn go" id="share" type="button">Copy link</button><a class="btn" href="#${next.n}">${next.n} →</a></nav>`);
     return out.join("");
@@ -172,9 +174,9 @@
       s.push({ html: line(0, `<p class="s-kicker">Your cycles</p>`) + line(1, `<p class="s-count"><b data-count="${t.cycle}">0.0</b></p><p class="s-text">seconds from shot to shot, ${nth(t.place.cycle)} fastest here</p>`)
         + line(4, `<p class="s-text">${one(t.perMatch)} cycles a match, ${pc(t.acc)} of a full load scored each time.</p>`) });
       s.push({ html: line(0, `<p class="s-kicker">Best alliance fit</p>`) + line(1, `<h2 class="s-head">Your field maps fit best with <b>${esc(name(a.team))}</b>.</h2>`) + line(3, duo(t, by.get(a.team)), "map")
-        + line(5, `<p class="s-text">Only <b data-count="${Math.round(a.same * 100)}" data-whole="1">0</b>% of your tiles are shared.</p>`) });
+        + line(5, `<p class="s-text">They can make room until only <b data-count="${Math.round(a.fit * 100)}" data-whole="1">0</b>% of your tiles are shared.</p>`) });
       s.push({ html: line(0, `<p class="s-kicker">Elbows out</p>`) + line(1, `<h2 class="s-head">You and <b>${esc(name(b.team))}</b> want the same tiles.</h2>`) + line(3, duo(t, by.get(b.team)), "map")
-        + line(5, `<p class="s-text"><b data-count="${Math.round(b.same * 100)}" data-whole="1">0</b>% of your tiles are also theirs.</p>`) });
+        + line(5, `<p class="s-text"><b data-count="${Math.round(b.fit * 100)}" data-whole="1">0</b>% of your tiles are theirs even after they make room.</p>`) });
       const d = t.dream[0];
       s.push({ yellow: true, html: line(0, `<p class="s-kicker">Dream alliance partner</p>`) + line(2, `<h2 class="s-huge">${esc(name(d.team))}</h2>`) + line(4, `<p class="s-text"><b data-count="${d.meshed}">0.0</b> points a match together, after traffic.</p>`) });
     }
@@ -258,8 +260,8 @@
           ${award("Fullest loads", A.acc, pc(t(A.acc).acc))}
           ${award("Biggest AUTO", A.auto, one(t(A.auto).auto))}
           ${two("Strongest alliance on paper", A.meshed, one(A.meshed.meshed) + " pts")}
-          ${two("Top-third robots that stay off each other's tiles", A.sync, pc(A.sync.same) + " same")}
-          ${two("Two robots, one game plan", A.clash, pc(A.clash.same) + " same")}
+          ${two("Top-third robots that can stay off each other's tiles", A.sync, pc(A.sync.fit) + " shared")}
+          ${two("Two robots, one game plan", A.clash, pc(A.clash.fit) + " shared")}
           <li><span><small>Highest alliance score, ${A.high.label}</small><br>${A.high.teams.map(link).join(" and ")}</span><span class="v">${A.high.score}</span></li>
         </ul>
         <p class="note">Points, cycles and AUTO are each robot's own figures from our scouting. The alliance score is official.</p>`)}`;

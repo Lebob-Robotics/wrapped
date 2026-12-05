@@ -50,6 +50,7 @@ h1, h2, h3, p, dl, dd, ol, ul { margin: 0; padding: 0; }
 .title-name { font-size: 1.5rem; font-weight: 700; color: var(--accent); letter-spacing: -.02em; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .5rem; }
+.tiles.four { grid-template-columns: 1fr 1fr; }
 .tile { background: var(--bg); border-radius: var(--radius); padding: .75rem; display: grid; gap: .15rem; align-content: start; }
 .tile dt { font: 500 .6875rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .tile dd { font-size: 1.5rem; font-weight: 700; color: var(--fg-dark); font-variant-numeric: tabular-nums; line-height: 1.15; }

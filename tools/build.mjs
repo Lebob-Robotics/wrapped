@@ -1,0 +1,152 @@
+// Builds site/data.js for the Day 1 Wrapped pages from a scrubbed export of one event.
+//   node tools/build.mjs <export json> [path to Lebob-Scout/scout-app]
+// The export comes from Lebob-Scout's scripts/export-public.mjs, which blanks scout names and drops notes, ratings,
+// fouls and pit reports. Nothing else is read, so nothing else can reach the page.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const src = process.argv[2];
+const app = process.argv[3] ?? "C:/Users/seany/dev/Lebob-Scout/scout-app";
+if (!src) { console.error("usage: node tools/build.mjs <export json> [scout-app dir]"); process.exit(1); }
+// The pair model is the strategy app's own (mesh.ts), so the pages and the app agree.
+const { meshRobot, mesh } = await import(pathToFileURL(path.join(app, "src/strategy/mesh.ts")).href);
+const d = JSON.parse(fs.readFileSync(src, "utf8"));
+
+const DAY1 = "2026-12-05";
+const FULL_LOAD = 4;
+const r1 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10);
+const r2 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 100) / 100);
+const places = (values, best) => {
+  const have = values.filter((v) => v != null && Number.isFinite(v));
+  return values.map((v) => (v == null || !Number.isFinite(v) ? null : 1 + have.filter((o) => (best === "low" ? o < v : o > v)).length));
+};
+
+// Official matches, with who played.
+const seats = new Map();
+d.presences.forEach((p) => { const m = seats.get(p.matchUuid) ?? { red: [], blue: [] }; m[p.alliance].push(p.teamNumber); seats.set(p.matchUuid, m); });
+const games = d.matches.map((m) => ({ n: m.matchNumber, label: `Q${m.matchNumber}`, time: (m.scheduledTime ?? "").slice(0, 16), day1: (m.scheduledTime ?? "").startsWith(DAY1),
+  red: seats.get(m.matchUuid)?.red ?? [], blue: seats.get(m.matchUuid)?.blue ?? [], redScore: m.redScore ?? null, blueScore: m.blueScore ?? null }))
+  .sort((a, b) => a.n - b.n);
+const playedGames = games.filter((g) => g.redScore != null && g.blueScore != null);
+
+const tab = d.teamsTab.teams;
+const proj = new Map(d.projections.map((p) => [p.teamNumber, p]));
+const cyc = new Map(d.teamCycles.map((c) => [c.teamNumber, c]));
+const maps = new Map(d.fieldMaps.map((m) => [m.teamNumber, m]));
+const robots = new Map(tab.map((t) => [t.teamNumber, meshRobot(t.teamNumber, t.points, t.matches > 0 ? t.teleopPoints : null, cyc.get(t.teamNumber), maps.get(t.teamNumber))]));
+// A robot can be paired once it has a cycle time and somewhere it shoots from.
+const can = (r) => r.cycle != null && r.shots.length > 0 && r.teleop != null;
+
+const share = (w) => { const total = w.reduce((s, [, v]) => s + v, 0); return w.map(([sq, v]) => [sq, r2(v / total), r1(v)]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
+
+const base = tab.map((t) => {
+  const c = cyc.get(t.teamNumber), p = proj.get(t.teamNumber), r = robots.get(t.teamNumber);
+  const mine = playedGames.filter((g) => g.red.includes(t.teamNumber) || g.blue.includes(t.teamNumber));
+  let w = 0, l = 0, tie = 0;
+  const day1 = mine.map((g) => {
+    const red = g.red.includes(t.teamNumber);
+    const us = red ? g.redScore : g.blueScore, them = red ? g.blueScore : g.redScore;
+    us > them ? w++ : us < them ? l++ : tie++;
+    const scouted = t.matchPoints.find((m) => m.label === g.label);
+    return { label: g.label, partner: (red ? g.red : g.blue).find((x) => x !== t.teamNumber) ?? null, opp: red ? g.blue : g.red, us, them, pts: scouted ? r1(scouted.points) : null };
+  });
+  const best = [...t.matchPoints].sort((a, b) => b.points - a.points)[0];
+  const scoutedQuals = t.matchPoints.filter((m) => m.matchType === "qualification");
+  return {
+    n: t.teamNumber, name: t.name, rank: p?.rankNow ?? null, rp: p?.rpNow ?? null, w, l, t: tie, day1,
+    matches: t.matches, practice: t.matchPoints.filter((m) => m.matchType === "practice").length,
+    pts: t.matches ? r1(t.points) : null, auto: t.matches ? r1(t.autoPoints) : null, tele: t.matches ? r1(t.teleopPoints) : null, park: t.matches ? r1(t.parkPoints) : null,
+    best: best ? { label: best.label, pts: r1(best.points) } : null,
+    spread: scoutedQuals.length + t.matchPoints.length >= 2 && t.matchPoints.length >= 2 ? r1(Math.max(...t.matchPoints.map((m) => m.points)) - Math.min(...t.matchPoints.map((m) => m.points))) : null,
+    leave: t.matches ? r2(t.leaveRate) : null,
+    cycle: c?.seconds ?? null, perMatch: c?.cyclesPerMatch != null ? r1(c.cyclesPerMatch) : null,
+    acc: c?.piecesPerCycle != null && c?.seconds != null ? r2(Math.min(1, c.piecesPerCycle / FULL_LOAD)) : null,
+    shots: share(r.shots), picks: share(r.pickups), can: can(r),
+  };
+});
+const by = new Map(base.map((t) => [t.n, t]));
+
+// Every pair that can be simulated.
+const pair = new Map();
+const key = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+const able = base.filter((t) => t.can).map((t) => t.n);
+able.forEach((a, i) => able.slice(i + 1).forEach((b) => {
+  const m = mesh(robots.get(a), robots.get(b));
+  if (m.same != null && m.lost != null) pair.set(key(a, b), { same: r2(m.same), lost: m.lost, meshed: m.meshed, combined: m.combined });
+}));
+const withTeam = (a) => able.filter((b) => b !== a && pair.has(key(a, b))).map((b) => ({ team: b, ...pair.get(key(a, b)) }));
+
+base.forEach((t) => {
+  if (!t.can) return;
+  const ps = withTeam(t.n);
+  // Most in sync: the least shared floor, then the fewest points lost, then the stronger partner.
+  const sync = [...ps].sort((p, q) => p.same - q.same || p.lost - q.lost || by.get(q.team).pts - by.get(p.team).pts);
+  const clash = [...ps].sort((p, q) => q.same - p.same || q.lost - p.lost);
+  t.sync = sync.slice(0, 3); t.clash = clash.slice(0, 3);
+  t.dream = [...ps].sort((p, q) => q.meshed - p.meshed).slice(0, 3);
+  t.avgSame = r2(ps.reduce((s, p) => s + p.same, 0) / ps.length);
+});
+
+// Places among the 42.
+const place = (f, best) => { const ps = places(base.map(f), best); base.forEach((t, i) => { (t.place ??= {})[f.name] = ps[i]; }); };
+const fs_ = {
+  pts: (t) => t.pts, auto: (t) => t.auto, tele: (t) => t.tele, park: (t) => t.park, cycle: (t) => t.cycle, acc: (t) => t.acc,
+  squares: (t) => (t.can ? t.shots.length : null), home: (t) => (t.can ? t.shots[0][1] : null), roam: (t) => (t.can ? t.picks.length : null),
+  neighbour: (t) => t.avgSame ?? null, steady: (t) => (t.matches >= 3 && t.pts >= 20 ? t.spread / t.pts : null),
+};
+Object.entries(fs_).forEach(([k, f]) => { Object.defineProperty(f, "name", { value: k }); });
+place(fs_.pts, "high"); place(fs_.auto, "high"); place(fs_.tele, "high"); place(fs_.park, "high"); place(fs_.cycle, "low"); place(fs_.acc, "high");
+place(fs_.squares, "high"); place(fs_.home, "high"); place(fs_.roam, "high"); place(fs_.neighbour, "low"); place(fs_.steady, "low");
+
+// One title a team, for whatever it stood out at most. Each line carries its figure.
+const pc = (x) => `${Math.round(x * 100)}%`;
+const TITLES = [
+  ["pts", "The Headliner", (t) => `${t.pts} points a match on our sheets, #${t.place.pts} of ${base.length}.`],
+  ["cycle", "The Metronome", (t) => `A cycle every ${t.cycle} seconds, #${t.place.cycle} fastest at the event.`],
+  ["acc", "The Sharpshooter", (t) => `${pc(t.acc)} of a full load scored each cycle, #${t.place.acc} at the event.`],
+  ["auto", "The Early Bird", (t) => `${t.auto} points a match before TELEOP starts, #${t.place.auto} in AUTO.`],
+  ["neighbour", "The Good Neighbour", (t) => `Shares ${pc(t.avgSame)} of its squares with the average robot here. Easy to play beside.`],
+  ["squares", "The Explorer", (t) => `Scored from ${t.shots.length} different squares. Nobody knows where the next shot comes from.`],
+  ["roam", "The Forager", (t) => `Picked up in ${t.picks.length} of the field's 36 squares. If a piece is on the floor, it gets found.`],
+  ["home", "The Homebody", (t) => `${pc(t.shots[0][1])} of its TELEOP scoring came from ${t.shots[0][0]}. Found a spot, kept it.`],
+  ["steady", "The Steady Hand", (t) => `Best and worst match ${t.spread} points apart across ${t.matches} scouted.`],
+];
+base.forEach((t) => {
+  const got = TITLES.map(([k, title, line], i) => ({ k, title, line, i, at: t.place[k] == null ? null : t.place[k] + (base.filter((o) => o.place[k] === t.place[k]).length - 1) / 2 })).filter((x) => x.at != null).sort((a, b) => a.at - b.at || a.i - b.i)[0];
+  t.title = t.can && got ? { name: got.title, line: got.line(t) } : { name: "The Wildcard", line: "Our scouts saw too little on day 1 to draw a map. Day 2 is a blank page." };
+});
+
+// Day 2: who each team plays with, and how the two maps sit together.
+base.forEach((t) => {
+  t.day2 = games.filter((g) => g.redScore == null && (g.red.includes(t.n) || g.blue.includes(t.n))).map((g) => {
+    const red = g.red.includes(t.n), partner = (red ? g.red : g.blue).find((x) => x !== t.n) ?? null;
+    const p = partner != null ? pair.get(key(t.n, partner)) : undefined;
+    return { label: g.label, time: g.time.slice(11), partner, opp: red ? g.blue : g.red, same: p?.same ?? null, lost: p?.lost ?? null };
+  });
+});
+
+// Event-wide.
+const all = [...pair].map(([k, v]) => { const [a, b] = k.split("-").map(Number); return { a, b, ...v }; });
+const top = (f, best, n = 1) => [...base].filter((t) => f(t) != null).sort((p, q) => (best === "low" ? f(p) - f(q) : f(q) - f(p))).slice(0, n).map((t) => t.n);
+const strong = new Set(top((t) => t.pts, "high", Math.round(base.length / 3)));
+const highGame = [...playedGames].flatMap((g) => [{ label: g.label, teams: g.red, score: g.redScore }, { label: g.label, teams: g.blue, score: g.blueScore }]).sort((a, b) => b.score - a.score)[0];
+const event = {
+  name: "Australia Championship", code: "AUCMP", season: "BIOBUZZ", day: "Saturday 5 December 2026", teams: base.length,
+  played: playedGames.length, total: games.length, reports: tab.reduce((s, t) => s + t.reports.length, 0), built: new Date().toISOString(),
+  awards: {
+    pts: top((t) => t.pts, "high")[0], cycle: top((t) => t.cycle, "low")[0], acc: top((t) => t.acc, "high")[0], auto: top((t) => t.auto, "high")[0],
+    meshed: [...all].sort((p, q) => q.meshed - p.meshed)[0],
+    sync: [...all].filter((p) => strong.has(p.a) && strong.has(p.b)).sort((p, q) => p.same - q.same || p.lost - q.lost)[0],
+    clash: [...all].sort((p, q) => q.same - p.same)[0],
+    high: highGame,
+  },
+};
+
+const out = { event, teams: base.sort((a, b) => a.n - b.n) };
+fs.writeFileSync(path.join(here, "../site/data.js"), `window.WRAPPED = ${JSON.stringify(out)};\n`);
+console.log(`${base.length} teams, ${able.length} with a map and cycle time, ${pair.size} pairs, ${playedGames.length} of ${games.length} matches played`);
+console.log("titles:", Object.entries(base.reduce((m, t) => ({ ...m, [t.title.name]: (m[t.title.name] ?? 0) + 1 }), {})).map(([k, v]) => `${k} ${v}`).join(", "));
+console.log("awards:", JSON.stringify(event.awards));
+const us = by.get(29550); console.log(JSON.stringify({ ...us, shots: us.shots.slice(0, 3), picks: us.picks.slice(0, 3) }, null, 1).slice(0, 2500));

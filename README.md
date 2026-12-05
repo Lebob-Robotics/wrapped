@@ -1,0 +1,31 @@
+# Day 1 Wrapped
+
+One page per team for day 1 of the 2026 FTC Australia Championship (AUCMP), from Lebob's scouting. Static files in
+`site/`, no build step. A team's page is `…/#<team number>`, for example `…/#29550`.
+
+## Refresh the figures
+
+From `Lebob-Scout/scout-app`, with the Foundry token loaded (read-only):
+
+    PUBLIC_EVENTS=AUCMP node scripts/export-public.mjs <folder>
+
+Then here:
+
+    node tools/build.mjs <folder>/data/456659f8-7eb2-55e5-a875-4ccae28a3e32.json
+
+That rewrites `site/data.js`. The export blanks scout names and drops notes, ratings, fouls and pit reports, and the
+builder reads nothing else, so only what the public strategy page already shows can reach this one. The pair figures
+come from the strategy app's own `src/strategy/mesh.ts`.
+
+## Publish
+
+Push to `main`. `.github/workflows/pages.yml` uploads `site/`. In the repository's Settings, Pages, set Source to
+"GitHub Actions" once.
+
+## What the cards mean
+
+- Same squares: where two robots score from and pick up in TELEOP, each as shares adding to 100%, with the shares they
+  have in common added up. Most in sync is the lowest figure, Elbows out the highest.
+- Lost to waiting: 200 simulated TELEOPs for the pair on their scouted cycle times. A model, not checked against results.
+- Titles: each team gets the one thing it placed highest at among the 42.
+- Four teams had too little scouted scoring for a map and get a shorter page.
